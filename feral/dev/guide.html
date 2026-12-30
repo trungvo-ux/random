@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Feral guide test</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .meadow { position: fixed; inset: 0; background: radial-gradient(120% 70% at 50% 108%, #2f7d3a, #7fbf45 60%, #cfe36a 82%, #0000 83%), linear-gradient(#a9dfe0, #ffd3ae 62%); transition: filter .6s; }
+  .night .meadow { background: radial-gradient(120% 70% at 50% 108%, #0a3136, #14505a 60%, #1f6a72 82%, #0000 83%), linear-gradient(#141b4d, #2f4a86 62%); }
+  .beasts { position: fixed; left: 24px; top: 40%; display: flex; flex-wrap: wrap; gap: 8px; max-width: 320px; }
+  .beasts button { font: 600 14px sans-serif; height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #fff; }
+</style>
+<div class="meadow"></div><div class="beasts"></div><div id="guide"></div>
+<script type="module">
+  import { createGuide } from '../js/guide.js'; import { CONTROLS, pureBred, breed } from '../js/genome.js';
+  // A stand-in for main.js: keeps one value per animal and logs every event on window.log.
+  window.log = []; const values = {}, log = (...a) => window.log.push(a); let current = null, muted = false;
+  const guide = window.guide = createGuide(document.querySelector('#guide'), {
+    onTune: g => log('tune', g), onOperate: v => { log('operate', v); values[current] = v; guide.setValue(v); if (current === 'toggle') document.body.classList.toggle('night', v); },
+    onPair: on => { log('pair', on); guide.setPairing(on); }, onRelease: () => { log('release'); guide.hide(); }, onClose: () => log('close'), onReset: () => log('reset'), onMute: () => { muted = !muted; log('mute'); guide.setMuted(muted); },
+  });
+  window.open_ = (name, g = pureBred(name, 7), value) => { current = name; guide.show(g, { value: value ?? values[name] }); };
+  window.pureBred = pureBred; window.breed = breed; window.CONTROLS = CONTROLS;
+  guide.setCensus({ count: 8, kinds: 3, total: 48 });
+  for (const c of CONTROLS) { const b = document.createElement('button'); b.textContent = c; b.onclick = () => open_(c); document.querySelector('.beasts').append(b); }
+  const h = document.createElement('button'); h.textContent = 'hybrid'; h.onclick = () => open_('hybrid', breed(pureBred('button', 3), pureBred('input', 4), 12)); document.querySelector('.beasts').append(h);
+</script>

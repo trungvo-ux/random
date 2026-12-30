@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ease Peaks</title>
+<meta name="claude:search" content="Ease Peaks is a CSS easing curve editor drawn as a ski mountain. Drag the two flag poles and the ridge becomes the cubic-bezier curve, while tiny skiers ride the lift, ski it and tell you what the curve is good for. Pick named runs from a piste map, drag the sun to set the duration, pin a ghost ridge to compare, and watch a toast, menu, modal and toggle move with the real value before you copy it. A spring run exports CSS linear().">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="scene">
+  <canvas id="view" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <h1>Ease Peaks</h1>
+  <button id="mute" class="bell" aria-pressed="false" aria-label="Mute sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 9V6h8v3"/><path class="b" d="M10 9h12l4 16H6z"/><path d="M14 25a2.4 2.4 0 0 0 4.8 0"/><path class="x" d="M5 5l22 23"/></svg></button>
+
+  <div id="sun" role="slider" tabindex="0" aria-label="Duration" aria-valuemin="80" aria-valuemax="2000"><b></b><span>ms</span></div>
+  <div id="p1" class="knob" role="slider" tabindex="0" aria-label="Leave handle, how the curve starts" aria-valuemin="0" aria-valuemax="1"></div>
+  <div id="p2" class="knob" role="slider" tabindex="0" aria-label="Land handle, how the curve ends" aria-valuemin="0" aria-valuemax="1"></div>
+
+  <section id="village" aria-label="Chairlift test: interface pieces moved by the current curve">
+    <button id="toast" class="part" aria-label="Play the toast"><i class="leg"></i><i class="leg"></i><span>Soup is on</span></button>
+    <svg class="lodge" viewBox="0 0 240 200" aria-hidden="true">
+      <path fill="#4a1230" d="M186 20h20v40h-20z"/><path fill="#fffdf6" d="M182 14h28v9h-28z"/>
+      <path fill="#7d1f45" d="M26 106h188v88H26z"/><path fill="#4a1230" d="M26 106h188v14H26zM26 137h188v3H26zM26 157h188v3H26zM26 177h188v3H26z"/>
+      <path fill="#0f4a3c" d="M2 118 34 42h172l32 76z"/>
+      <path fill="#fffdf6" d="M4 112 34 38q3-6 10-6h152q7 0 10 6l30 74-14-5-12 9-17-12-15 13-19-10-14 7-17-11-15 14-20-13-15 9-16-12-17 14-14-10-12 6z"/>
+      <path fill="#f8ccd3" d="M4 112 34 38q3-6 10-6h24L46 108l-12 8-14-10z"/>
+      <path fill="#0f4a3c" d="M104 134h34v60h-34z"/><circle cx="131" cy="165" r="2.5" fill="#ffd52e"/>
+      <g class="glass"><path d="M42 132h40v32H42zM158 132h40v32h-40zM112 140h18v14h-18z"/></g>
+      <path fill="none" stroke="#fffdf6" stroke-width="4" d="M42 132h40v32H42zM62 132v32M158 132h40v32h-40zM178 132v32"/>
+      <path fill="#fffdf6" d="M38 163h48v6H38zM154 163h48v6h-48zM16 192q12-9 30-5t60 4 40-1 36-4 44 8H16z"/>
+    </svg>
+    <button id="menu" class="part" aria-label="Play the menu"><span>Menu</span><ul aria-hidden="true"><li>Fondue</li><li>Tea</li><li>Regret</li></ul></button>
+    <button id="toggle" class="part" role="switch" aria-checked="false" aria-label="Lodge lights"><i></i></button>
+    <button id="modal" class="part" aria-label="Play the modal"><i class="cable"></i><i class="hang"></i><i class="cabin"><i class="door"></i><i class="door"></i></i><span class="card">Leave the lift?<em><b>Stay</b><b>Leap</b></em></span></button>
+    <button id="ride">Test<br>ride</button>
+  </section>
+
+  <div id="value" class="plank value"><input id="css" aria-label="CSS timing function" spellcheck="false" autocomplete="off" autocapitalize="off"><button id="copy">Copy</button></div>
+  <div id="signs">
+    <section class="map" aria-label="Runs">
+      <svg class="hills" viewBox="0 0 640 170" preserveAspectRatio="none" aria-hidden="true"><path d="M0 74 62 20l44 34 70-50 84 62 56-34 88 40 74-66 86 58 40-26 36 24v112H0z"/><path class="s" d="m62 20 44 34 20 20-24-6-10 14-14-20zM176 4l84 62-30-8-12 20-22-30-8 8zM478 6l86 58-32-6-16 18-20-32z"/><path d="M0 104q90-22 170-4t170-8 160 10 140-14v82H0z"/></svg>
+      <div id="runs"></div>
+    </section>
+    <section class="post" aria-label="Value">
+      <div class="plank fits"><b>Fits</b><span id="fits"></span></div>
+      <div class="plank not"><b>Not</b><span id="not"></span></div>
+      <div class="row"><p id="pace"></p><button id="ghost">Leave a ghost</button><button id="swap" hidden>Swap</button></div>
+    </section>
+  </div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

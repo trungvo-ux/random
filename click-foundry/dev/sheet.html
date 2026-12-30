@@ -1,0 +1,9 @@
+<!DOCTYPE html><title>contact sheet</title><style>body{margin:0;background:#127a5a;display:flex;flex-wrap:wrap}canvas{display:block}</style><script type="module">
+import { Renderer, zoomFor } from '../js/render.js'; import { MATERIAL_IDS, MOULD_IDS, sane } from '../js/materials.js';
+const r = new Renderer(document.createElement('canvas')), a = new URLSearchParams(location.search), w = +(a.get('w') || 320), h = +(a.get('h') || 230);
+const put = (q, o) => { const c = document.body.appendChild(document.createElement('canvas')); c.width = w; c.height = h; r.thumb(c, sane(q), o); };
+const mo = a.get('mould'), ma = a.get('mat');
+if (a.get('blank')) for (const m of MATERIAL_IDS) put({ a: m }, { blank: true, zoom: .24 });
+else for (const m of ma ? ma.split(',') : MATERIAL_IDS) for (const k of mo ? mo.split(',') : MOULD_IDS) put({ a: m, mould: k, b: a.get('b'), mix: +(a.get('mix') || 0), size: +(a.get('s') || 1), tall: +(a.get('t') || 1) }, { pos: +(a.get('pos') || 0), zoom: zoomFor({ mould: k }) });
+document.title = 'done';
+</script>

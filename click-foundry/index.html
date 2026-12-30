@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Click Foundry</title>
+<meta name="claude:search" content="Click Foundry is a workshop where you cast the feel and sound of a click. Pour brass, walnut, toast or the moon into a button, dial, switch, latch, slider or keycap, then press it, reshape its force curve and hear the physics. Keep your clicks on a shelf, loop them into a beat, and copy any of them as WebAudio and CSS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Familjen+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="floor" aria-label="Foundry floor">
+    <h1>Click Foundry</h1>
+    <button id="mute" class="flat" aria-pressed="false">Sound on</button>
+    <div class="plate"><p id="name" aria-live="polite"></p><p id="line"></p></div>
+    <div class="stuff"><div id="rack" role="group" aria-label="Materials"></div><p class="hint">Tap to cast it. Hold to pour some into what you have.</p></div>
+    <div id="stage">
+      <div id="thing" tabindex="0"><canvas id="gl"></canvas></div>
+      <div id="grip" tabindex="0" role="slider" aria-label="Pull to resize: left and right for width, up and down for height" aria-valuemin="70" aria-valuemax="135" aria-valuenow="100"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M13 31 31 13M20 12h12v12M24 32H12V20"/></svg></div>
+    </div>
+    <div class="shape">
+      <div id="moulds" role="group" aria-label="Moulds"></div>
+      <svg id="groove" viewBox="0 0 320 210" role="group" aria-label="Force curve, carved in the bench"></svg>
+      <p id="landed"></p>
+      <div class="acts"><button id="keep" class="solid">Put it on the shelf</button><button id="take" class="flat">Take it home as code</button></div>
+    </div>
+  </section>
+  <section class="shelf" aria-label="Shelf">
+    <div id="pads"></div>
+    <div class="tools"><p id="sel" aria-live="polite"></p><button id="bench" class="flat">Back to the bench</button><button id="bin" class="flat">Melt it down</button></div>
+    <div class="loop"><button id="play" class="solid" aria-pressed="false">Play</button><div id="steps" role="group" aria-label="Sixteen steps"></div>
+      <label class="tempo"><input id="bpm" type="number" inputmode="numeric" min="50" max="200" step="1"> bpm</label></div>
+  </section>
+</main>
+<dialog id="home" aria-labelledby="homeT">
+  <div class="box"><button class="flat shut" id="shut">Close</button><h2 id="homeT"></h2>
+    <div class="try"><button id="demo">Press me</button><p>This one runs on the code below.</p></div>
+    <div class="cols"><div><button class="solid" id="cjs">Copy the sound</button><textarea id="tjs" readonly spellcheck="false" aria-label="JavaScript"></textarea></div><div><button class="solid" id="ccss">Copy the motion</button><textarea id="tcss" readonly spellcheck="false" aria-label="CSS"></textarea></div></div></div>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
