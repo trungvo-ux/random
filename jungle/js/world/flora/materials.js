@@ -27,7 +27,9 @@ vec3 floraPos(vec3 p, vec3 n){
     float fl = aC.b * uWind.y * gust; w += n * fl * FLUTTER * (sin(uTime * (3.1 + aC.a * 2.) + aC.a * 40. + ph * 3.) + .5 * sin(uTime * 7.3 + aC.a * 90.)); 
   #endif
   #ifdef PARTING
-    for (int i = 0; i < 6; i++) { vec4 b = uPush[i]; vec3 d = w - vec3(b.x, b.y + .5, b.z); d.y *= .55; float r = length(d), k = clamp(1. - r / (b.w + .75), 0., 1.) * min(1., aC.g * 1.6 + aC.b * .3); if (b.w > 0. && k > 0.) { w.xz += normalize(d.xz + 1e-3) * k * k * (b.w + .5); w.y -= k * k * .28 * min(1., vUp); } }
+    // a plant leans away as one: every leaf of it goes the same way, by an amount that changes slowly, so nothing is torn or drawn out round the body
+    for (int i = 0; i < 6; i++) { vec4 b = uPush[i]; if (b.w <= 0.) continue; vec3 d = w - vec3(b.x, b.y + .5, b.z); d.y *= .5; float k = clamp(1. - length(d) / (b.w + 1.5), 0., 1.); if (k <= 0.) continue; k *= k * (3. - 2. * k) * min(1., aC.g * 1.6 + aC.b * .3);
+      vec2 o = aI0.xz - b.xz + .3 * vec2(sin(aI2.z * 6.28), cos(aI2.z * 6.28)); w.xz += o / max(length(o), .05) * k * .95; w.y -= k * k * .42 * min(1., vUp); }
   #endif
   return w; }
 `;

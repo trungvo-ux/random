@@ -68,7 +68,7 @@ function animate(dt) {
   const S = game.state, p = S.player, { ctx, human, actors, camera, strikes } = W, push = ctx.u.push.value, far = W.ctx.quality.view * 1.15;
   const still = S.phase !== 'play'; human.object.position.set(p.view.x, layout.heightAt(p.view.x, p.view.z), p.view.z); if (p.depth < .3 && p.view.y > human.object.position.y) human.object.position.y = p.view.y;
   if (!still) human.object.rotation.y = p.view.body; human.set({ speed: p.speed, turn: p.turn, stance: p.stance, moveX: p.moveX, moveZ: p.moveZ, aim: p.aim, pitch: input.look.pitch, grounded: p.grounded, stone: p.stones > 0 && p.aim > .1, wet: S.weather.rain });
-  if (!outro) human.update(dt, camera); push[0].set(p.view.x, human.object.position.y + .7, p.view.z, p.speed > .2 ? .75 : .6); let k = 1;
+  if (!outro) human.update(dt, camera); push[0].set(p.view.x, human.object.position.y + .7, p.view.z, push[0].w + ((p.speed > .2 ? .75 : .6) - push[0].w) * Math.min(1, dt * 5)); let k = 1;
   S.animals.forEach((a, i) => {
     const o = actors[i], v = a.view, d = Math.hypot(v.x - camera.position.x, v.z - camera.position.z), near = d < far; o.object.visible = near; o.object.position.set(v.x, v.y, v.z); o.object.rotation.y = v.yaw;
     if (near) { const s = strikes.get(i); if (s != null) { if (S.t >= s) { o.devour(); strikes.set(i, null); } } else if (!strikes.has(i)) o.set({ speed: a.speed, turn: a.turn, state: a.state, look: a.look ? V.set(a.look.x, a.look.y, a.look.z).clone() : null, pitch: a.pitch, roll: a.roll }); o.update(dt, camera); if (d < 26 && k < 6) push[k++].set(v.x, v.y + .4, v.z, o.radius + .35); }

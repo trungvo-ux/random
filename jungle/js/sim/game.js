@@ -95,7 +95,7 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), gx = (s * mz - c * mx) * top, gz = (c * mz + s * mx) * top, k = 1 - Math.exp(-dt * (swim ? P.accelSwim : wantRun ? P.accelRun : P.accel)); p.vx += (gx - p.vx) * k; p.vz += (gz - p.vz) * k;
     const low = o => o.kind !== 'tree' && (o.h || 9) < P.climb, q = layout.collide(p.x + p.vx * dt, p.z + p.vz * dt, P.radius, low), dx = q.x - p.x, dz = q.z - p.z, real = hyp(dx, dz) / dt; if (real < hyp(p.vx, p.vz) * .8) { p.vx = dx / dt; p.vz = dz / dt; } p.x = q.x; p.z = q.z; p.speed = hyp(p.vx, p.vz); if (p.speed < .02) p.speed = 0; st.distance += p.speed * dt;
     // standing on low rocks and logs
-    let top2 = 0; for (const o of layout.near(p.x, p.z, .12)) if (low(o)) { const t = hyp(o.x - p.x, o.z - p.z) / (o.r + .12); top2 = Math.max(top2, (o.kind === 'log' ? o.h : o.h * .85) * Math.sqrt(Math.max(0, 1 - t * t))); } climbY += (top2 - climbY) * Math.min(1, dt * 9); p.depth = layout.waterDepthAt(p.x, p.z);
+    const top2 = layout.rise(p.x, p.z, .12); climbY += (top2 - climbY) * Math.min(1, dt * 9); p.depth = layout.waterDepthAt(p.x, p.z);
     const g = H(p.x, p.z), y = Math.max(g + climbY, p.depth > P.swimDepth ? -P.swimDepth : -9); p.y += (y - p.y) * Math.min(1, dt * 18);
     const stance = p.depth > P.swimDepth ? 'swim' : crouch ? 'crouch' : 'stand'; if (stance === 'swim' && p.stance !== 'swim') { noise(p.x, p.z, 9, 'splash'); emit('splash', { x: p.x, z: p.z, amount: .7 }); } p.stance = stance; p.eyeH += (P.eye[stance] - p.eyeH) * Math.min(1, dt * 9);
     p.running = wantRun && p.speed > 2.7; p.gait = p.speed < .15 ? 'still' : stance === 'swim' ? 'swim' : crouch ? 'crouch' : p.running ? 'run' : 'walk';

@@ -1,6 +1,7 @@
 // The jungle as pure data. No DOM, no three. Everything here is deterministic from one seed, so the picture, the
 // animals and the tests all agree about where a tree is. Metres, Y up, north is -Z, east is +X.
 export const SIZE = 340, HALF = SIZE / 2, WATER = 0;           // playable square; still water surface is y = 0
+export const CLIMB = .95;                                        // anything lower than this can be stepped up on
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t;
@@ -82,6 +83,8 @@ export function createLayout(seed = 7) {
   // fallen trunks: walkable length is approximated for physics by a row of circles
   lay(34, 2500, (x, z) => { if (!ok(x, z, 2.5, .5)) return; const len = 5 + R() * 6, r = .32 + R() * .3, rot = R() * 6.283, o = { kind: 'log', x, z, r, len, rot, y: heightAt(x, z), variant: R() * 2 | 0 }; for (let t = -len / 2; t <= len / 2; t += r * 1.5) { const cx = x + Math.sin(rot) * t, cz = z + Math.cos(rot) * t; if (trailDist(cx, cz) < 1.8) return; } logs.push(o); for (let t = -len / 2; t <= len / 2; t += r * 1.5) solid.add({ kind: 'log', x: x + Math.sin(rot) * t, z: z + Math.cos(rot) * t, r, h: r * 2, log: o }); return o; });
 
+  // What a boot finds at a spot: the ground, or the back of a low rock or log on it. The game climbs by it and the feet land on it, so the two never disagree.
+  const rise = (x, z, pad = 0) => { let y = 0; for (const o of near(x, z, pad)) if (o.kind !== 'tree' && (o.h || 9) < CLIMB) { const t = Math.hypot(o.x - x, o.z - z) / (o.r + pad); if (t < 1) y = Math.max(y, (o.kind === 'log' ? o.h : o.h * .85) * Math.sqrt(1 - t * t)); } return y; };
   // Slide a circle out of everything solid. Logs and low rocks can be climbed by the caller if it wants (o.h).
   function collide(x, z, r, skip) { for (let pass = 0; pass < 3; pass++) for (const o of near(x, z, r)) { if (skip && skip(o)) continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-4, m = r + o.r * (o.kind === 'rock' ? .85 : 1); if (d < m) { x = o.x + dx / d * m; z = o.z + dz / d * m; } } const e = HALF - 2; return { x: clamp(x, -e, e), z: clamp(z, -e, e) }; }
   // How much of a sight line survives, 0..1. Trunks and hills stop it; leaves eat it by the metre if it passes low.
@@ -103,5 +106,5 @@ export function createLayout(seed = 7) {
     { species: 'panther', beat: loop(28, 84, 32, 8) }, { species: 'panther', beat: loop(70, -82, 36, 8) },
     { species: 'caiman', beat: along(18, 34) }, { species: 'caiman', beat: along(50, 64) },
     { species: 'anaconda', beat: loop(22, -100, 17, 6) }, { species: 'anaconda', beat: loop(-34, -34, 15, 6) }];
-  return { props, addSolids, seed, SIZE, HALF, WATER, river, trails, start, exit, camps, trees, rocks, logs, thickets, spawns, heightAt, waterDepthAt, surfaceAt, undergrowthAt, riverDist, riverWidth, trailDist, flatAt, near, collide, sight, noise: N };
+  return { props, addSolids, seed, SIZE, HALF, WATER, river, trails, start, exit, camps, trees, rocks, logs, thickets, spawns, heightAt, waterDepthAt, surfaceAt, undergrowthAt, riverDist, riverWidth, trailDist, flatAt, near, collide, rise, sight, noise: N };
 }
