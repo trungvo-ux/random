@@ -30,8 +30,8 @@ export function createPost(ctx) {
     mVol = M(`varying vec2 vUv; uniform sampler2D tD; uniform mat4 inv; uniform vec3 cam; uniform float seed; ${JG_PARS} void main(){ vec4 h=inv*vec4(vec3(vUv,texture2D(tD,vUv).r)*2.-1.,1.); vec3 e=h.xyz/h.w-cam; float L=length(e); vec3 rd=e/L; L=min(L,42.); float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+seed*5.588,vec2(.06711056,.00583715)))); float s=0.,ds=L/16.; for(int i=0;i<16;i++){ float d=(float(i)+j)*ds; vec3 p=cam+rd*d; float den=jgP[1].w+jgP[3].x*exp(-max(p.y,0.)*jgP[3].y)*.6; s+=jgDapple(p)*den*exp(-d*.030)*smoothstep(.3,2.5,d); } float c=dot(rd,jgP[0].xyz); gl_FragColor=vec4(jgP[7].rgb*13.*(jgHG(c,.66)+.018)*s*ds*.42,1.); }`, { tD: V(null), inv, cam, seed: V(0), ...jgUniforms() });
     mVolb = M(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; void main(){ vec3 s=vec3(0.); float w=0.; for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){ float k=exp(-float(i*i+j*j)*.22); s+=texture2D(t,vUv+vec2(float(i),float(j))*px).rgb*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`, { t: V(null), px: v2() });
   }
-  const fx = { danger: 0, hurt: 0, crouch: 0, focus: 0, fade: 0 }, cu = { t: V(null), tB: V(null), tE: V(null), tAO: V(null), tV: V(null), px: v2(), time: V(0), f1: V(new THREE.Vector4()), fade: V(0), asp: V(1), expo: V(1) };
-  const mOut = M(`varying vec2 vUv; varying float vE; uniform sampler2D t,tB,tAO,tV; uniform vec2 px; uniform float time,fade,asp; uniform vec4 f1;
+  const fx = { danger: 0, hurt: 0, crouch: 0, focus: 0, fade: 0, edge: 0 }, cu = { edge: V(0), t: V(null), tB: V(null), tE: V(null), tAO: V(null), tV: V(null), px: v2(), time: V(0), f1: V(new THREE.Vector4()), fade: V(0), asp: V(1), expo: V(1) };
+  const mOut = M(`varying vec2 vUv; varying float vE; uniform sampler2D t,tB,tAO,tV; uniform vec2 px; uniform float time,fade,asp,edge; uniform vec4 f1;
     float L(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); }
     vec3 agx(vec3 v){ v=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*v; v=clamp((log2(max(v,1e-10))+12.47393)/(4.026069+12.47393),0.,1.); vec3 x2=v*v,x4=x2*x2; v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;
       float l=L(v); v=pow(max(v,0.),vec3(1.30,1.27,1.29)); v=mix(vec3(L(v)),v,1.24); v=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116)*v; return clamp(v,0.,1.); }
@@ -55,6 +55,7 @@ export function createPost(ctx) {
       // grade: green-blue in the shade, warm in the light, black kept just off the floor
       float l=L(col); col+=mix(vec3(-.010,.002,.012),vec3(.020,.006,-.018),smoothstep(.12,.7,l)); col=mix(vec3(l),col,1.06-danger*.55-hurt*.3); col=mix(col,col*col*(3.-2.*col),.55+.2*danger);
       float vig=1.-r2*(.34+.5*crouch+.7*focus)-smoothstep(.12,.75,r2)*danger*(.50+.18*sin(time*7.)); col*=clamp(vig,0.,1.); col=mix(col,col*vec3(.92,.20,.15)+vec3(.035,0.,0.),hurt*smoothstep(.03,.55,r2)*.85);
+      if(edge>.001){ float b=dot(col,vec3(.30,.56,.14)); b=mix(b,smoothstep(.03,.80,b),.65); float k=smoothstep(0.,1.,edge*1.75-(1.-smoothstep(.0,.62,r2))*.75); col=mix(col,vec3(b)*(1.-.42*edge*smoothstep(.02,.5,r2)),k); } // the end of the map: colour leaves from the rim inwards
       float g=fract(sin(dot(gl_FragCoord.xy+fract(time*13.7)*91.7,vec2(12.9898,78.233)))*43758.5453)-.5; col+=g*(.013-.007*l); col*=1.-fade; gl_FragColor=vec4(col,1.); }`, cu, { ...(full ? { FULL: 1 } : {}), ...(main.samples ? {} : { FXAA: 1 }) },
     `varying vec2 vUv; varying float vE; uniform sampler2D tE; uniform float expo; void main(){ vUv=uv; float l=texture2D(tE,vec2(.5)).r; // the eye follows only part of the way: shade should still feel like shade
       vE=expo*.36/exp2(mix(-1.6,l,.62)); vE=clamp(vE,.22,2.6); gl_Position=vec4(position.xy,0.,1.); }`);
@@ -70,7 +71,7 @@ export function createPost(ctx) {
     let src = main, sw = W, sh = H; down.forEach((t, i) => { mDown.uniforms.t.value = src.texture; mDown.uniforms.first.value = i ? 0 : 1; mDown.uniforms.px.value.set(1 / sw, 1 / sh); pass(mDown, t); src = t; sw = t.width; sh = t.height; });
     let up = down[N - 1]; for (let i = N - 2; i >= 0; i--) { mUp.uniforms.t.value = up.texture; mUp.uniforms.b.value = down[i].texture; mUp.uniforms.px.value.set(1 / up.width, 1 / up.height); mUp.uniforms.k.value = .62; pass(mUp, upT[i]); up = upT[i]; }
     mEye.uniforms.t.value = down[N - 1].texture; mEye.uniforms.p.value = eye[flip].texture; mEye.uniforms.a.value = frames < 3 ? 1 : 1 - Math.exp(-dt * 1.6); pass(mEye, eye[1 - flip]); flip = 1 - flip; frames++;
-    cu.t.value = main.texture; cu.tB.value = up.texture; cu.tE.value = eye[flip].texture; cu.time.value = ctx.u.time.value % 100; cu.f1.value.set(fx.danger, fx.hurt, fx.crouch, fx.focus); cu.fade.value = fx.fade; pass(mOut, null); renderer.shadowMap.autoUpdate = shadows; }
+    cu.t.value = main.texture; cu.tB.value = up.texture; cu.tE.value = eye[flip].texture; cu.time.value = ctx.u.time.value % 100; cu.f1.value.set(fx.danger, fx.hurt, fx.crouch, fx.focus); cu.fade.value = fx.fade; cu.edge.value = fx.edge; pass(mOut, null); renderer.shadowMap.autoUpdate = shadows; }
   const s = renderer.getSize(new THREE.Vector2()); setSize(s.x, s.y);
   return { render, setSize, fx, exposure: cu.expo, target: main, dispose() { for (const t of [main, ...down, ...upT, ...eye, ...(ao || []), ...(vol || [])]) t.dispose(); } };
 }

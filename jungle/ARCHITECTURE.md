@@ -73,3 +73,10 @@ depth layering: crisp near, hazy at 40 m, silhouettes beyond. Reference: BBC Pla
   Shots land in `.shots/`; look at them with the Read tool. Make your own `dev/<you>/test.html` harness that imports your module with the real `ctx`, so you never wait for anyone.
 - The machine has 4 cores shared by seven people. Cap Blender/Cycles at 2 threads and any one command at about a minute; split long bakes. Kill only processes you started.
 - Edit only your own files. No commits or pushes. Do not start sub-agents.
+
+## Second round: a bigger jungle (contract, owned by layout.js)
+- `SIZE` is 500 (`HALF` 250). Nothing may assume 340/400/200; derive every extent from `layout.HALF` (the scenery runs to about HALF + 30).
+- `layout.places`: six optional finds `{ id, name, x, z, r }`: `steps` (stone temple), `falls` (waterfall and pool), `trunk` (fallen giant across the river), `old` (one enormous tree, already in `layout.trees` with `old: true`), `hut` (stilt hut over the lagoon), `tail` (the plane's tail section). (x, z) is where the trail arrives; some have a levelled `pad`.
+- `layout.fall` `{ x, z, r, dir, lip, h }`: the river's head. `dir` is the yaw the stream leaves by; the cliff is a horseshoe `lip` metres behind it, `h` high. `layout.lagoon` `{ x, z, r }`. Both lakes are inside `riverDist`, so depth, nav and the water mesh include them.
+- `layout.decks`: built floors `{ id, x, z, rot, hx, hz, y0, y1, under, stair, surface }` (local +z along yaw `rot`; top slopes y0 → y1). `deckAt(x, z, y)`, `floorAt(x, z, y)` (what someone with feet at y stands on), `collide(x, z, r, skip, y)` (with y: may climb decks within .7 m; without: closed decks are walls). `rise(x, z, pad)`: low rocks and logs.
+- `layout.edgeAt(x, z)`: metres to the end of the map. `state.player.lean` 0..1: pushing against it. `ui/edge.js` and `post.fx.edge` show it.

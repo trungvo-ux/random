@@ -1,5 +1,5 @@
 // The whole game with the picture switched off. Fixed 1/60 s steps, one seed, no DOM, no clock: the same inputs always give the same run.
-import { rng as makeRng } from '../layout.js';
+import { rng as makeRng, smooth } from '../layout.js';
 import { createNav } from './nav.js';
 import { createAnimal, updateAnimal, hear, wrap, PASSIVE, HUNTING } from './animals.js';
 import { STEP, PLAYER as P, NOISE as N, DIFFICULTY, CAUGHT_SECONDS, ENGINE_SECONDS, HOLD, THUNDER, stepRadius } from './tuning.js';
@@ -93,6 +93,8 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
     const wantRun = inp.run && !crouch && !swim && m > .5 && !p.winded && p.aim < .3 && !p.listening; let top = swim ? P.swim : crouch ? P.crouch : wantRun ? P.run : P.walk; if (p.aim > .3) top = Math.min(top, 1.3); if (inp.listen) top *= .35; if (!swim && p.depth > .15) top *= 1 - .52 * clamp(p.depth / P.swimDepth, 0, 1);
     const over = layout.undergrowthAt(p.x, p.z); if (!swim) top *= 1 - over * .16; if (mz < 0 && !wantRun) top *= .85;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), gx = (s * mz - c * mx) * top, gz = (c * mz + s * mx) * top, k = 1 - Math.exp(-dt * (swim ? P.accelSwim : wantRun ? P.accelRun : P.accel)); p.vx += (gx - p.vx) * k; p.vz += (gz - p.vz) * k;
+    // the end of the map gives a little, then does not: the last metres eat whatever speed points outwards
+    p.lean = 0; for (const [q, w] of [['x', 'vx'], ['z', 'vz']]) { const room = layout.HALF - 2 - Math.abs(p[q]), out = Math.sign(p[q]) * p[w]; if (room < 2.5 && out > 0) { const keep = smooth(.1, 2.5, room); p.lean = Math.max(p.lean, (1 - keep) * clamp((Math.sign(p[q]) * (q === 'x' ? gx : gz)) / 1.6, 0, 1)); p[w] = Math.min(p[w], top * keep); } }
     const low = o => o.kind !== 'tree' && (o.h || 9) < P.climb, q = layout.collide(p.x + p.vx * dt, p.z + p.vz * dt, P.radius, low), dx = q.x - p.x, dz = q.z - p.z, real = hyp(dx, dz) / dt; if (real < hyp(p.vx, p.vz) * .8) { p.vx = dx / dt; p.vz = dz / dt; } p.x = q.x; p.z = q.z; p.speed = hyp(p.vx, p.vz); if (p.speed < .02) p.speed = 0; st.distance += p.speed * dt;
     // standing on low rocks and logs
     const top2 = layout.rise(p.x, p.z, .12); climbY += (top2 - climbY) * Math.min(1, dt * 9); p.depth = layout.waterDepthAt(p.x, p.z);
