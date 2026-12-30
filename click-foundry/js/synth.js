@@ -46,7 +46,7 @@ export function strike(d, ev) {
   const heft = clamp(.72 + .13 * Math.log10(m / .01), .55, 1), slow = Math.min(...modes.slice(0, 5).map(q => q[1]));
   const grit = (d.rough * .5 + mat.crunch * .9) * (type === 'detent' ? .8 : 1);
   return { tau, chirp: mat.chirp, modes, crunch: clamp(mat.crunch, 0, 1.2), noise: [grit, clamp(.4 / Math.sqrt(tau * .0004), 260, 9000), mat.crunch > .4 ? 34 : 130 + 60 * v],
-    gain: loud * heft * clamp(.35 + v / .05, 0, 1), len: clamp(6.6 / slow, .06, type === 'detent' ? .45 : d.mat.eta < .0006 ? 2 : 1.3) };
+    gain: Math.min(.95, loud * heft * clamp(.35 + v / .05, 0, 1) * 10 ** ((mat.dB + M.dB) / 20)), len: clamp(6.6 / slow, .06, type === 'detent' ? .45 : d.mat.eta < .0006 ? 2 : 1.3) };
 }
 
 /** All the impacts of one gesture in one buffer, never above 0.95. */

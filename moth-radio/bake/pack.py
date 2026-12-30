@@ -1,4 +1,4 @@
-# Turns bake.c's raw plates into WebP. Light is stored as sqrt(x / top), so 8 bits last longer in the shadows.
+# Turns bake.c's raw plates into JPEG (light) and PNG (coverage). Light is stored as sqrt(x / top), so 8 bits last longer in the shadows.
 import sys, numpy as np
 from PIL import Image
 TOP_M, TOP_G = 3.0, 4.0
@@ -13,8 +13,11 @@ if mode == 'look':
     x = np.clip((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2); Image.fromarray((x * 255).astype(np.uint8)).save(out)
 else:
     a = np.concatenate(ims, 0); q = int(mode)
+    if out.endswith('room'): # the bare desk is all slow gradients: smooth out what is left of the noise
+        h, w = a.shape[:2]; y0 = int(h * .775); d = a[y0:, :, :6]; p = np.pad(d, ((30, 30), (30, 30), (0, 0)), 'edge'); k = np.exp(-(np.arange(-30, 31) / 11) ** 2 / 2); k /= k.sum()
+        for ax in (0, 1): p = np.apply_along_axis(lambda v: np.convolve(v, k, 'same'), ax, p)
+        t = np.clip(np.arange(h - y0) / 60, 0, 1)[:, None, None]; a = a.copy(); a[y0:, :, :6] = d * (1 - t) + p[30:-30, 30:-30] * t
     cov = (a[..., 6] * 255 + .5).astype(np.uint8)
-    # moon plate carries coverage in alpha; colours stay premultiplied, so keep them exact under it
-    Image.fromarray(enc(a[..., :3], TOP_M, 1)).save(out + '-m.webp', quality=q, method=6)
-    Image.fromarray(enc(a[..., 3:6], TOP_G, 2)).save(out + '-g.webp', quality=q, method=6)
-    if cov.min() < 255: Image.fromarray(cov).save(out + '-a.webp', quality=90, method=6)
+    Image.fromarray(enc(a[..., :3], TOP_M, 1)).save(out + '-m.jpg', quality=q, subsampling=0, optimize=True)
+    Image.fromarray(enc(a[..., 3:6], TOP_G, 2)).save(out + '-g.jpg', quality=q, subsampling=0, optimize=True)
+    if cov.min() < 255: Image.fromarray(cov).save(out + '-a.png', optimize=True)

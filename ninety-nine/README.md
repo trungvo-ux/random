@@ -16,6 +16,9 @@ decides what it says, how it takes a push, and what it does if you do nothing.
 
 It remembers the ending. Each one changes the next visit, and a second Held visit finishes a sentence from the first.
 
+It answers what you do, but each answer makes the next one rarer, and it waits until the line on screen can be read. Watching
+takes about five and a half minutes, busy hands four to six and a half. Touching it while it is still pretending to load starts the story early.
+
 ## Keyboard
 
 Left and right pull and push. Space holds. Up strokes. Enter taps. Tab moves to the end line, where right pulls it

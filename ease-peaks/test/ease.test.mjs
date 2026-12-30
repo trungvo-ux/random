@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { bezier, springFromPeak, clampPeak, simplify, cssLinear, cssBezier, parse, RUNS } from '../js/ease.js';
+import { bezier, springFromPeak, clampPeak, simplify, cssLinear, cssBezier, parse, parseTransition, RUNS } from '../js/ease.js';
 import { measure, kindOf, GUIDE, say, paceNote } from '../js/advice.js';
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
 
@@ -32,6 +32,12 @@ test('parse accepts what people paste and rejects what CSS rejects', () => {
   assert.deepEqual(parse(' cubic-bezier(.16,1,.3,1); '), [.16, 1, .3, 1]); assert.deepEqual(parse('0.4, 0 0.2 1'), [.4, 0, .2, 1]);
   assert.deepEqual(parse('ease-out'), [0, 0, .58, 1]); assert.equal(parse('cubic-bezier(1.2,0,0,1)'), null); assert.equal(parse('soup'), null);
   assert.deepEqual(parse(cssBezier([.1, -.2, .33, 1.5])), [.1, -.2, .33, 1.5]);
+});
+test('the sign reads back what Copy writes, and whole transitions', () => {
+  assert.deepEqual(parseTransition('400ms cubic-bezier(0, 0, 0.58, 1)'), { p: [0, 0, .58, 1], dur: 400 });
+  assert.deepEqual(parseTransition('transition: transform .25s cubic-bezier(.2, 0, 0, 1) 50ms;'), { p: [.2, 0, 0, 1], dur: 250 });
+  assert.deepEqual(parseTransition('opacity 200ms ease-out'), { p: [0, 0, .58, 1], dur: 200 });
+  assert.deepEqual(parseTransition('.4 0 .2 1'), { p: [.4, 0, .2, 1] }); assert.equal(parseTransition('400ms'), null); assert.equal(parseTransition('400ms soup'), null);
 });
 test('each run is recognised for what it is', () => {
   const want = { linear: 'linear', ease: 'out', 'ease-out': 'out', 'ease-in-out': 'inout', 'out-quart': 'snap', 'out-expo': 'snap', 'ease-in': 'in', 'out-back': 'over', 'in-back': 'dip', spring: 'spring' };

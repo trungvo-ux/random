@@ -14,7 +14,7 @@ export function wake() {
   const echo = ctx.createDelay(0.5), fb = ctx.createGain(), wet = ctx.createGain(), lp = ctx.createBiquadFilter();
   echo.delayTime.value = 0.19; fb.gain.value = 0.28; wet.gain.value = 0.16; lp.frequency.value = 1400;
   bus.connect(comp); bus.connect(echo); echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(wet); wet.connect(comp);
-  comp.connect(out); out.connect(ctx.destination);
+  const lift = ctx.createGain(); lift.gain.value = 1.7; comp.connect(out); out.connect(lift); lift.connect(ctx.destination); // peaks stay under -6 dB
   const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
   o.type = 'triangle'; o2.type = 'sine'; f.frequency.value = 260; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(bus); o.start(); o2.start();
   hum = { o, o2, g, f };

@@ -24,6 +24,12 @@ h1 { position: absolute; left: 36px; top: 34px; font: 400 clamp(46px, 6.4vw, 96p
 .knob { width: 60px; height: 60px; margin: -30px; z-index: 5; }
 .knob::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 4px solid var(--white); background: radial-gradient(circle, var(--butter) 5px, var(--cerise) 6px); transition: transform .28s cubic-bezier(.34, 1.56, .64, 1); }
 .knob:hover::before { transform: scale(1.12); } .knob.held::before { transform: scale(1.3); } .knob[hidden] { display: none; }
+/* the sun slides, so it says so */
+#sun::before, #sun::after { content: ""; position: absolute; top: 50%; margin-top: -8px; border: 8px solid transparent; opacity: .8; transition: translate .25s cubic-bezier(.34, 1.56, .64, 1); }
+#sun::before { right: calc(100% + 5px); border-right: 10px solid var(--bordeaux); border-left: 0; } #sun::after { left: calc(100% + 5px); border-left: 10px solid var(--bordeaux); border-right: 0; }
+#sun:hover::before { translate: -4px; } #sun:hover::after { translate: 4px; }
+.knob::after { content: ""; position: absolute; inset: 14px; border-radius: 50%; border: 4px solid var(--cerise); opacity: 0; } .fresh .knob::after { animation: invite 2.2s ease-out infinite; } .fresh #p2::after { animation-delay: .35s; }
+@keyframes invite { from { scale: .9; opacity: .9; } 60%, to { scale: 2.1; opacity: 0; } }
 .pointing #sun:focus-visible, .pointing .knob:focus-visible { outline: none; box-shadow: none; }
 .dragging, .dragging * { cursor: grabbing !important; }
 
@@ -39,6 +45,7 @@ h1 { position: absolute; left: 36px; top: 34px; font: 400 clamp(46px, 6.4vw, 96p
 #menu span::after { content: ""; display: inline-block; margin-left: 9px; border: 6px solid transparent; border-top: 8px solid var(--butter); border-bottom: 0; vertical-align: 3px; }
 #menu ul { list-style: none; position: absolute; left: -3px; top: 48px; width: 118px; padding: 7px 0; background: var(--white); color: var(--bordeaux); border-radius: 6px; text-align: left; font-size: 16px; font-weight: 600; transform-origin: 50% 0; transform: translateY(-14px) scale(.86); opacity: 0; box-shadow: 0 0 0 3px var(--bottle); }
 #menu li { padding: 2px 14px; } #menu.on ul { transform: none; opacity: 1; }
+#menu.up ul { top: auto; bottom: 48px; transform-origin: 50% 100%; transform: translateY(14px) scale(.86); } #menu.up.on ul { transform: none; } #menu.up span::after { rotate: 180deg; }
 #toggle { left: 10px; top: 214px; width: 92px; height: 48px; border-radius: 26px; background: #a8879a; border: 4px solid var(--white); }
 #toggle::before { content: ""; position: absolute; left: 38px; top: 46px; width: 8px; height: 34px; background: var(--bordeaux); }
 #toggle i { position: absolute; left: 3px; top: 3px; width: 34px; height: 34px; border-radius: 50%; background: var(--white); }
@@ -83,9 +90,14 @@ h1 { position: absolute; left: 36px; top: 34px; font: 400 clamp(46px, 6.4vw, 96p
 @media (max-width: 899px) {
   h1 { left: 14px; top: 22px; font-size: clamp(40px, 12.6vw, 76px); }
   .bell { right: 10px; top: 10px; }
-  #signs { grid-template-columns: minmax(0, 1fr); left: 12px; right: 12px; bottom: auto; gap: 16px; } .post { order: -1; padding-top: 0; } .post::before { bottom: -30px; }
+  #signs { grid-template-columns: minmax(0, 1fr); left: 12px; right: 12px; bottom: auto; gap: 16px; } .post { padding-top: 0; } .post::before { bottom: -30px; } .plank { line-height: 1.12; }
   #runs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .plank.value { padding-right: 26px; } #css { font-size: 18px; font-stretch: 75%; padding: 0 2px; } #copy { min-width: 62px; }
-  .row { flex-wrap: wrap; } .row p { flex-basis: 100%; padding-bottom: 2px; }
+  .row { flex-wrap: wrap; } .row p { flex: 1 1 200px; }
 }
-@media (prefers-reduced-motion: reduce) { .run:hover svg, .bell:hover svg { animation: none; } }
+@media (max-width: 599px) { /* the map folds into a strip you swipe */
+  .plank:not(.value) { min-height: 48px; } .row p { flex-basis: 170px; } .row:has(#swap:not([hidden])) p { flex-basis: 100%; } .row:has(#swap:not([hidden])) #ghost { margin-left: 68px; }
+  .map { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; } .map::-webkit-scrollbar { display: none; }
+  .hills, #runs { width: 1290px; } #runs { grid-template-columns: repeat(10, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .run:hover svg, .bell:hover svg, .fresh .knob::after { animation: none; } }

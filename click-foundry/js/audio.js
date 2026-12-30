@@ -26,10 +26,10 @@ export class Sound {
   /** Dry sliding, from the simulated speed. */
   friction(d, speed) { if (!this.ctx) return; const t = this.ctx.currentTime, f = clamp(500 + 3800 * Math.sqrt(speed) - Math.log10(1 / d.mat.E + 1) * 600, 180, 7000); this.rub.b.setTargetAtTime(f, t, .02); this.rub.g.setTargetAtTime(clamp(speed * .22, 0, .09) * (.15 + d.rough), t, .015); }
   pouring(on, thick = 1) { if (!this.ctx) return; const t = this.ctx.currentTime; this.flow.g.setTargetAtTime(on ? .3 : 0, t, on ? .06 : .05); this.flow.b.setTargetAtTime(on ? 260 + 320 * thick + 90 * Math.sin(t * 21) : 200, t, .03); }
-  /** Down and up of a shelved piece, rendered once. hard: 1 soft, 2 firm. */
+  /** Down and up of a shelved piece, rendered once. A soft latch still has to get there. hard: 1 soft, 2 firm. */
   take(q, hard = 2) {
     const rate = this.ctx.sampleRate, key = JSON.stringify(q) + hard + rate; let t = this.cache.get(key); if (t) return t;
-    const d = derive(q), r = rehearse(d, hard > 1 ? 1.1 : .1); t = { down: mixdown(d, r.down, rate), up: mixdown(d, r.up, rate) };
+    const d = derive(q), r = rehearse(d, hard > 1 ? 1.1 : d.T > .02 ? .35 : .1); t = { down: mixdown(d, r.down, rate), up: mixdown(d, r.up, rate) };
     if (this.cache.size > 60) this.cache.delete(this.cache.keys().next().value); this.cache.set(key, t); return t;
   }
 }

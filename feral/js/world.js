@@ -42,7 +42,7 @@ export function createWorld({ scene, renderer, camera, quality = 1 }) {
   const hemi = new THREE.HemisphereLight('#fff', '#fff', 1), fill = new THREE.DirectionalLight('#fff', .5); fill.position.set(3, 7, 14);
   scene.add(sun, sun.target, hemi, fill); scene.fog = new THREE.Fog('#fff', 30, 90); scene.background = null;
 
-  createSky(U, scene); const reflect = createReflections(renderer, scene);
+  const turnHills = createSky(U, scene), ahead = new THREE.Vector3(); const reflect = createReflections(renderer, scene);
   const grass = createGrass(U, scene), flowers = createFlowers(U, scene, noise), props = createProps(U, scene), weather = createWeather(U, scene), flies = createButterflies(U, scene, flowers.perches), particles = createParticles(U, scene);
 
   // ---- the word ----
@@ -88,7 +88,7 @@ export function createWorld({ scene, renderer, camera, quality = 1 }) {
     const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); // keep the sun or moon in frame on narrow screens
     U.uGlow.value.set((isDay ? -1 : 1) * Math.min(isDay ? .165 : .2, half * .55) + Math.sin(wheel) * .1, isDay ? mix(-.44, -.338, k) : mix(-.44, -.332, k), mix(10, 16, n), (1 - w.over * .9) * (isDay ? 1 : step01(.5, .7, n))); U.uGlowCol.value.multiplyScalar(isDay ? .26 * mix(2, 1, k) : .2);
     U.uCover.value = mix(.34, .28, n) + w.over * .6; U.uCloudAmt.value = .42 * (1 - w.over) * (1 - n * .5); U.uStars.value = step01(.5, 1, n) * (1 - w.over);
-    reflect(n);
+    reflect(n); camera.getWorldDirection(ahead); turnHills(Math.atan2(-ahead.x, -ahead.z));
 
     // Grass memory
     field.begin(); if (actors) for (let i = 0; i < actors.length; i++) field.actor(actors[i]); field.pointer(env.pointer, dt); field.step(dt);

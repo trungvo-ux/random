@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Moth Radio</title>
+<meta name="claude:search" content="A radio on a windowsill at night that receives stations from places that do not exist: a harbour built on whales, a lift with no top floor, a choir of vending machines, a waltz broadcast by snow. Turn the big dial through real static and every station is composed live, with its own announcer and its own small lit world behind the glass. Moths come to the light, land on the needle and the aerial, and pull the tuning about. Some stations only arrive if a moth is sitting in the right place, or if you bend the aerial.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=Familjen+Grotesk:wght@400;600&family=Mansalva&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Bellota:wght@700&family=Bowlby+One&family=Bungee&family=Emilys+Candy&family=Gloock&family=Italiana&family=Limelight&family=Marcellus+SC&family=Righteous&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><canvas id="set" aria-hidden="true"></canvas><canvas id="air" aria-hidden="true"></canvas>
+<main>
+  <h1 id="title">Moth Radio</h1>
+  <section id="caption" aria-live="polite"><p id="where"></p><p id="line"></p></section>
+  <div id="controls" role="group" aria-label="The radio"></div>
+  <nav id="corner"><button id="book" type="button" aria-expanded="false" aria-controls="log">Logbook</button><button id="mute" type="button" aria-pressed="false">Mute</button></nav>
+  <aside id="log" hidden aria-label="Logbook"></aside>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

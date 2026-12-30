@@ -1,5 +1,6 @@
 // Owns the GL context. draw() paints the hero, thumb() paints a small still into any 2D canvas.
 import { VERT, FRAG } from './shader.js'; import { MATERIAL_IDS, MOULD_IDS, clamp } from './materials.js';
+import { flat } from './flat.js';
 export const FIELD = [0.012, 0.225, 0.125], BASE = [0.93, 0.25, 0.36];      // linear light versions of the page's green and pink
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const AZ = -.36, EL = .74, DIST = 11, AT = [0, .1, 0];
@@ -9,7 +10,7 @@ export const REST = { pos: 0, squash: 0, tilt: [0, 0], shear: [0, 0], heat: 0, c
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas; this.programs = new Map();
-    const gl = this.gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false }); this.ok = !!gl; if (!gl) return;
+    const gl = this.gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false }); this.ok = !!gl; if (!gl) { this.paper = canvas.getContext('2d'); return; }
     this.par = gl.getExtension('KHR_parallel_shader_compile'); gl.bindVertexArray(gl.createVertexArray());
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; });
     canvas.addEventListener('webglcontextrestored', () => { this.programs.clear(); this.fb = null; gl.bindVertexArray(gl.createVertexArray()); this.ok = true; this.onrestore?.(); });
@@ -19,7 +20,7 @@ export class Renderer {
     for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG(k)]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); gl.attachShader(id, sh); }
     gl.linkProgram(id); p = { id, u: null }; this.programs.set(k, p); return p;
   }
-  ready(k) { const p = this.prepare(k); return !!p && (!!p.u || !this.par || this.gl.getProgramParameter(p.id, this.par.COMPLETION_STATUS_KHR)); }
+  ready(k) { if (this.paper) return true; const p = this.prepare(k); return !!p && (!!p.u || !this.par || this.gl.getProgramParameter(p.id, this.par.COMPLETION_STATUS_KHR)); }
   use(k) {
     const gl = this.gl, p = this.prepare(k);
     if (!p.u) { if (!gl.getProgramParameter(p.id, gl.LINK_STATUS)) { console.error('shader ' + k, gl.getProgramInfoLog(p.id), gl.getAttachedShaders(p.id).map(s => gl.getShaderInfoLog(s)).join('\n')); this.ok = false; return null; }
@@ -35,10 +36,10 @@ export class Renderer {
     f('uCast', ...s.cast); f('uSplash', s.splash); f('uField', ...FIELD); f('uBase', ...BASE); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /** lift: how far, in pixels, the optical centre sits below the middle of the canvas. */
-  draw(q, s, w, h, zoom, lift) { if (!this.ok) return; const c = this.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null); this.paint(q, s, w, h, zoom, false, lift); }
+  draw(q, s, w, h, zoom, lift) { if (!this.ok && !this.paper) return; const c = this.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } if (this.paper) { this.paper.clearRect(0, 0, w, h); flat(this.paper, q, w / 2, h / 2 + lift, h * .062 / zoom, s.pos); return; } this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null); this.paint(q, s, w, h, zoom, false, lift); }
   /** Render at double size off screen and shrink, so the little ones have clean edges. */
   thumb(out, q, o = {}) {
-    if (!this.ok) return; const gl = this.gl, w = out.width * 2, h = out.height * 2;
+    if (this.paper) { const g = out.getContext('2d'), w = out.width, h = out.height; g.clearRect(0, 0, w, h); flat(g, q, w / 2, h * .54, o.blank ? h * .36 : h * .24, o.pos, o.blank); return; } if (!this.ok) return; const gl = this.gl, w = out.width * 2, h = out.height * 2;
     if (!this.fb) { this.fb = gl.createFramebuffer(); this.tex = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0);

@@ -30,7 +30,7 @@ const DOWN = ${JSON.stringify(table(d, rh.down))};
 const UP = ${JSON.stringify(table(d, rh.up))};
 `;
   const move = { button: ['', 'translateY(6px)'], keycap: ['', 'translateY(5px)'], rocker: ['perspective(400px) rotateY(-9deg)', 'perspective(400px) rotateY(9deg)'], latch: ['rotate(-56deg)', 'rotate(0deg)'] }[q.mould];
-  const css = d.kind === 'wheel' ? `/* ${name} One detent. Set --at to the notch number. */
+  const css = d.kind === 'wheel' ? `/* ${name} One detent. Set --at to the notch number.${q.mould === 'slider' ? ' The parent is the track: give it container-type: inline-size.' : ''} */
 .${cls} {
   transform: ${q.mould === 'dial' ? `rotate(calc(var(--at, 0) * ${r(360 / q.n, 4)}deg))` : `translateX(calc(var(--at, 0) * ${r(100 / (q.n - 1), 4)}cqw))`};
   transition: transform ${down.ms}ms ${down.fn};

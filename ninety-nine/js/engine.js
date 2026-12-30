@@ -141,7 +141,7 @@ function tick(s, dt, fx) {
   }
   s.value += (s.drift * dt) / 1000;
   s.offset *= Math.exp(-dt / 2600);
-  if (s.quiet > 32000 && !s.resting && s.cur && !s.cur.wait) {
+  if (s.quiet > 32000 && !s.resting && s.cur && !s.cur.wait && s.frames.length === 1) {
     const p = s.cool <= 0 && !s.pending && reaction(s, 'idle');
     if (p) { s.quiet = 0; s.n.idle++; s.pending = p; }
   }

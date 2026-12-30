@@ -15,7 +15,10 @@ One recipe (`materials.js`) is turned by `derive()` into mass, stiffness, losses
 |---|---|
 | `js/materials.js`, `physics.js`, `synth.js`, `catalogue.js`, `export.js` | no DOM, testable |
 | `js/shader.js`, `render.js` | ray-marched distance field in WebGL2, renders only when something moves, lowers its resolution on slow machines and sharpens at rest |
+| `js/flat.js` | paper cut-out version of every piece, for browsers without WebGL2 |
 | `js/groove.js`, `shelf.js`, `audio.js`, `main.js` | the bench, shelf and loop |
 | `dev/` | contact sheet, sound table, browser checks for `tools/shot.mjs` |
 
 Tests: `node --test` in this folder. Every pair through OfflineAudioContext: `node tools/shot.mjs click-foundry/ --steps click-foundry/dev/verify.mjs`.
+
+Loudness per material and mould is trimmed with the `dB` numbers in `materials.js`; `node dev/loud.mjs` prints the balance.

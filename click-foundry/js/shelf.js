@@ -14,7 +14,7 @@ export const tidy = list => (Array.isArray(list) ? list : []).slice(0, MAX).filt
 
 export class Shelf {
   constructor(dom, sound, on, saved) {
-    this.dom = dom; this.sound = sound; this.on = on; this.pads = saved?.pads ? tidy(saved.pads) : tidy(FIRST()); this.sel = 0; this.bpm = clamp(Math.round(+saved?.bpm || 104), 50, 200); this.playing = false; this.held = new Map(); this.dirty = new Set();
+    this.dom = dom; this.sound = sound; this.on = on; this.pads = Array.isArray(saved?.pads) ? tidy(saved.pads) : tidy(FIRST()); this.sel = 0; this.bpm = clamp(Math.round(+saved?.bpm || 104), 50, 200); this.playing = false; this.held = new Map(); this.dirty = new Set();
     dom.bpm.value = this.bpm; dom.bpm.addEventListener('change', () => { this.bpm = clamp(Math.round(+dom.bpm.value || 104), 50, 200); dom.bpm.value = this.bpm; on.save(); });
     dom.play.addEventListener('click', () => this.toggle()); dom.bench.addEventListener('click', () => { const p = this.pads[this.sel]; p && on.bench(p.q); });
     dom.bin.addEventListener('click', () => { if (!this.pads[this.sel]) return; this.pads.splice(this.sel, 1); this.sel = Math.max(0, Math.min(this.sel, this.pads.length - 1)); this.build(); on.save(); dom.pads.querySelector('[aria-pressed="true"]')?.focus({ focusVisible: false }); });

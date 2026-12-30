@@ -1,0 +1,17 @@
+// No WebGL2: the same pieces as flat paper cut-outs on a 2D canvas. Everything still moves, sounds and can be recognised.
+import { MATERIALS, clamp } from './materials.js';
+const PINK = '#ff9db0', ROSE = '#e9738a', mix = (h, k) => { const n = parseInt(h.slice(1), 16), f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return `rgb(${f(n >> 16)} ${f(n >> 8 & 255)} ${f(n & 255)})`; };
+/** cx, cy: middle of the piece in pixels. r: roughly half its width. pos is 0..1 pushed, or the notch. */
+export function flat(g, q, cx, cy, r, pos = 0, blank = false) {
+  const tint = MATERIALS[q.a].tint, side = mix(tint, -.32), top = tint, seam = q.b && MATERIALS[q.b].tint, s = r * (blank ? 1 : q.size), h = r * .42 * q.tall;
+  const oval = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }, slab = (x, y, w, t, c, k = .18) => { g.fillStyle = c; g.beginPath(); g.roundRect(x - w / 2, y - t / 2, w, t, Math.min(w, t) * k); g.fill(); };
+  const drum = (x, y, a, b, t) => { g.fillStyle = side; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, Math.PI); g.ellipse(x, y - t, a, b, 0, Math.PI, 0, true); g.fill(); oval(x, y - t, a, b, top); if (seam) { g.save(); g.beginPath(); g.ellipse(x, y - t, a, b, 0, 0, 7); g.clip(); oval(x + a * (1 - 1.6 * q.mix), y - t, a, b * 1.2, seam); g.restore(); } g.strokeStyle = mix(tint, .4); g.lineWidth = Math.max(1, r * .03); g.beginPath(); g.ellipse(x, y - t, a * .82, b * .82, 0, 3.6, 5); g.stroke(); };
+  if (blank) { oval(cx, cy, r, r, side); oval(cx - r * .06, cy - r * .06, r * .92, r * .92, top); oval(cx - r * .36, cy - r * .4, r * .2, r * .13, mix(tint, .6)); return; }
+  const u = clamp(pos, 0, 1);
+  if (q.mould === 'button' || q.mould === 'keycap') { const k = q.mould === 'keycap'; if (k) { slab(cx, cy + r * .16, s * 2.3, s * 1.5, ROSE); slab(cx, cy, s * 2.3, s * 1.5, PINK); } else { oval(cx, cy + r * .2, s * 1.34, s * .96, ROSE); oval(cx, cy, s * 1.34, s * .96, PINK); } const t = h * (1.5 - u * .9); if (k) { slab(cx, cy, s * 1.6, s * 1.05, side); slab(cx, cy - t, s * 1.25, s * .85, top); if (seam) slab(cx + s * .4, cy - t, s * .45, s * .85, seam); } else drum(cx, cy, s, s * .72, t); }
+  else if (q.mould === 'dial') { oval(cx, cy + r * .2, s * 1.34, s * .96, ROSE); oval(cx, cy, s * 1.34, s * .96, PINK); drum(cx, cy, s, s * .72, h * 1.4); const a = pos * 2 * Math.PI / q.n - Math.PI / 2; g.strokeStyle = mix(tint, -.65); g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + Math.cos(a) * s * .45, cy - h * 1.4 + Math.sin(a) * s * .32); g.lineTo(cx + Math.cos(a) * s * .85, cy - h * 1.4 + Math.sin(a) * s * .61); g.stroke(); }
+  else { slab(cx, cy + r * .16, r * 3, r * 1.5, ROSE, .14); slab(cx, cy, r * 3, r * 1.5, PINK, .14);
+    if (q.mould === 'rocker') for (const d of [-1, 1]) { const up = d < 0 ? u : 1 - u; slab(cx + d * r * .6, cy, r * 1.16, r * 1.05, side, .1); slab(cx + d * r * .6, cy - h * (.25 + up * .6), r * 1.16, r * .95, d > 0 && seam || mix(tint, up * .12), .1); }
+    else if (q.mould === 'slider') { slab(cx, cy, r * 2.5, r * .16, mix(ROSE, -.3), .5); const x = cx + (pos / (q.n - 1) * 2 - 1) * r * 1.05; slab(x, cy, r * .5, r * .9, side); slab(x, cy - h * .6, r * .46, r * .82, seam || top); }
+    else { g.save(); g.translate(cx - r, cy); g.rotate(-(1 - u) * .98); slab(r, r * .1, r * 2.2, r * .4, side, .5); slab(r, 0, r * 2.2, r * .36, top, .5); if (seam) slab(r * 1.6, 0, r * .8, r * .36, seam, .5); g.restore(); } }
+}

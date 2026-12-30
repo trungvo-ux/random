@@ -1,0 +1,1 @@
+export default async ({ page, shot, sleep }) => { await shot('0'); await page.mouse.click(300, 60); await sleep(300); await page.evaluate(() => window.moth.goto(7)); await sleep(5200); await shot('1'); console.log(await page.evaluate(() => JSON.stringify({ level: moth.radio.level, state: moth.radio.ctx.state, tx: Object.keys(moth.radio.tx), best: moth.radio.state.best }))); };

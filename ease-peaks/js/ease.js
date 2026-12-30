@@ -77,6 +77,14 @@ export function parse(text) {
   return [v[0], clamp(v[1], Y_MIN, Y_MAX), v[2], clamp(v[3], Y_MIN, Y_MAX)];
 }
 
+/** Reads a whole pasted transition: "400ms cubic-bezier(...)", "opacity .2s ease-out". Returns { p, dur? } or null. */
+export function parseTransition(text) {
+  const s = text.trim().toLowerCase(), whole = parse(s); if (whole) return { p: whole };
+  const time = s.match(/(?:^|[\s,:])(\d*\.?\d+)(ms|s)(?=[\s,;]|$)/), p = parse(s.match(/cubic-bezier\s*\([^)]*\)/)?.[0] ?? s.split(/[\s,;:]+/).find(w => WORDS[w]) ?? '');
+  if (!p) return null;
+  return time ? { p, dur: Math.round(time[1] * (time[2] === 's' ? 1000 : 1)) } : { p };
+}
+
 // Difficulty is about how easy it is to misuse, not how steep it is.
 export const RUNS = [
   { id: 'linear', run: 'The Commute', mark: 'green', p: [0, 0, 1, 1] },

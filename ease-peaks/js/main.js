@@ -1,4 +1,4 @@
-import { bezier, springFromPeak, clampPeak, clamp, cssBezier, cssLinear, parse, RUNS, Y_MIN, Y_MAX } from './ease.js';
+import { bezier, springFromPeak, clampPeak, clamp, cssBezier, cssLinear, parseTransition, RUNS, Y_MIN, Y_MAX } from './ease.js';
 import { measure, kindOf, GUIDE, paceNote, say } from './advice.js';
 import { Snow, ride, newRider, liftLine, cableAt, RIDERS } from './ski.js';
 import { palette, INK, mix } from './palette.js';
@@ -21,21 +21,30 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 // ---------- layout ----------
 function layout() {
-  const W = root.clientWidth, vh = innerHeight, mobile = W < 900;
+  const W = root.clientWidth, vh = innerHeight, mobile = W < 900, flat = mobile && vh < 560 && W > vh; // flat: a phone on its side
   const H0 = Math.max(vh, 690), k = mobile ? clamp(W / 420, .8, 1.15) : clamp(Math.min(W / 1440, H0 / 860), .74, 1.35);
-  const y0 = mobile ? 250 : H0 * (H0 < 780 ? .25 : .27), D = mobile ? 150 : H0 * (H0 < 780 ? .305 : .32), x0 = W * (mobile ? .21 : .15), x1 = W * (mobile ? .79 : .655);
+  const y0 = mobile ? (flat ? 184 : 215) : H0 * (H0 < 780 ? .25 : .27), D = mobile ? (flat ? 128 : 150) : H0 * (H0 < 780 ? .305 : .32), x0 = W * (mobile ? .21 : .15), x1 = W * (mobile ? .79 : .655);
   G = { W, mobile, S: k, x0, x1, y0, y1: y0 + D, D, viewH: H0 };
   const v = $('#village');
-  if (mobile) { const s = Math.min(1.1, (W - 16) / 400); G.vs = s; G.vx = (W - 392 * s) / 2; G.vy = y0 + D * 1.6 + 112; G.foreY = G.vy + 176 * s; $('#signs').style.top = G.vy + 352 * s + 'px'; G.H = G.vy + 352 * s + $('#signs').offsetHeight + 26; }
+  if (mobile) { G.valueY = y0 + D * 1.6 + 30; $('#signs').style.top = G.valueY + 68 + 'px'; stack(); }
   else { G.vx = x1 + 98 * k; G.vs = clamp((W - G.vx - 6) / 400, .6, 1.15); G.vy = G.y1 - 187 * G.vs; G.H = H0; G.foreY = H0 - $('#signs').offsetHeight - 34; }
-  G.steep = D / (x1 - x0) / .38; { const e = $('#value').style, q = $('.post').getBoundingClientRect(), o = scene.getBoundingClientRect(); if (mobile) { e.top = y0 + D * 1.6 + 32 + 'px'; e.left = e.right = '12px'; e.width = 'auto'; } else { e.right = 'auto'; e.left = q.left - o.left + 'px'; e.width = q.width + 8 + 'px'; e.top = G.H - 18 - q.height + 'px'; } }
-  v.style.transform = `translate(${G.vx}px,${G.vy}px) scale(${G.vs})`;
-  scene.style.height = G.H + 'px';
-  const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = G.H * dpr; cv.style.width = W + 'px'; cv.style.height = G.H + 'px'; G.dpr = dpr;
+  G.steep = D / (x1 - x0) / .38; { const e = $('#value').style, q = $('.post').getBoundingClientRect(), o = scene.getBoundingClientRect(); if (mobile) { e.top = G.valueY + 'px'; e.left = e.right = '12px'; e.width = 'auto'; } else { e.right = 'auto'; e.left = q.left - o.left + 'px'; e.width = q.width + 8 + 'px'; e.top = G.H - 18 - q.height + 'px'; } }
+  $('#menu').classList.toggle('up', !mobile && G.vy + (262 + $('#menu ul').offsetHeight) * G.vs > G.H - 16 - $('.post').offsetHeight); // no room below, so it opens the other way
+  size();
   placeSun(); B = cutBackdrop(G); M = cutMountain(G);
   snow = new Snow(W); snow.aim(height, true);
   G.top = x0 - 74 * k; G.base = x1 + 58 * k;
   tops = lift(); seedChairs(); seedRiders(); tracks.length = 0; placeKnobs();
+}
+// On a phone the lodge sits under the signs, so it moves when their text grows.
+function stack() {
+  const { W } = G, s = Math.min(1.1, (W - 16) / 400), y = G.valueY + 68 + $('#signs').offsetHeight + 24 + 30 * s;
+  G.vs = s; G.vx = (W - 392 * s) / 2; G.vy = y; G.foreY = y + 176 * s; G.H = y + 366 * s + 16;
+}
+function size() {
+  const dpr = Math.min(2, devicePixelRatio || 1); G.dpr = dpr; scene.style.height = G.H + 'px';
+  $('#village').style.transform = `translate(${G.vx}px,${G.vy}px) scale(${G.vs})`;
+  cv.width = G.W * dpr; cv.height = G.H * dpr; cv.style.width = G.W + 'px'; cv.style.height = G.H + 'px';
 }
 const height = x => {
   const { x0, x1, y0, y1, D, S: k } = G, l = x0 - 112 * k;
@@ -73,13 +82,13 @@ function move(which, x, y) {
   if (t !== lastTick) { lastTick = t; sound.tick(y); } changed();
 }
 for (const [i, h, el] of [[0, H1, $('#p1')], [1, H2, $('#p2')]]) {
-  let off = null;
-  el.addEventListener('pointerdown', e => { const b = scene.getBoundingClientRect(); off = [h.x - (e.clientX - b.left), h.y - (e.clientY - b.top)]; el.setPointerCapture(e.pointerId); el.classList.add('held'); el.focus({ preventScroll: true }); root.classList.add('dragging'); sound.wake(); sound.pluck(); });
-  el.addEventListener('pointermove', e => { if (!off) return; const b = scene.getBoundingClientRect(), px = e.clientX - b.left + off[0], ox = h.x; move(i, (px - G.x0) / (G.x1 - G.x0), (e.clientY - b.top + off[1] - G.y0) / G.D); h.bv += (h.x - ox) * 9; });
-  const drop = () => { if (!off) return; off = null; el.classList.remove('held'); root.classList.remove('dragging'); sound.plant(); puff(h.x, snow.at(h.x), 7, 1); settled(); };
+  let off = null, id;
+  el.addEventListener('pointerdown', e => { if (off) return; id = e.pointerId; root.classList.remove('fresh'); const b = scene.getBoundingClientRect(); off = [h.x - (e.clientX - b.left), h.y - (e.clientY - b.top)]; el.setPointerCapture(e.pointerId); el.classList.add('held'); el.focus({ preventScroll: true }); root.classList.add('dragging'); sound.wake(); sound.pluck(); });
+  el.addEventListener('pointermove', e => { if (!off || e.pointerId !== id) return; const b = scene.getBoundingClientRect(), px = e.clientX - b.left + off[0], ox = h.x; move(i, (px - G.x0) / (G.x1 - G.x0), (e.clientY - b.top + off[1] - G.y0) / G.D); h.bv += (h.x - ox) * 9; });
+  const drop = e => { if (!off || e.pointerId !== id) return; off = null; el.classList.remove('held'); root.classList.remove('dragging'); sound.plant(); puff(h.x, snow.at(h.x), 7, 1); settled(); };
   el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); el.addEventListener('lostpointercapture', drop);
   el.addEventListener('keydown', e => {
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); sound.wake();
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); root.classList.remove('fresh'); sound.wake();
     const st = e.shiftKey ? .1 : .01, q = S.peak ? [S.peak[0], 1 + S.peak[1]] : S.p.slice(i * 2, i * 2 + 2);
     let y = q[1] + d[1] * st; if (!S.peak && Math.abs(y - Math.round(y)) < .025 && d[1] && !e.shiftKey) y = Math.abs(q[1] - Math.round(q[1])) < .001 ? q[1] + d[1] * .03 : y; // step off the snap
     move(i, q[0] + d[0] * st, y); h.bv += d[0] * 60; later();
@@ -89,11 +98,11 @@ let wait; const later = () => { clearTimeout(wait); wait = setTimeout(settled, 5
 
 // ---------- duration: the sun ----------
 {
-  const el = $('#sun'); let off = null;
+  const el = $('#sun'); let off = null, id;
   const set = ms => { const was = S.dur; S.dur = clamp(Math.round(ms / 10) * 10, MIN, MAX); if (Math.floor(was / 100) !== Math.floor(S.dur / 100)) sound.tick(dayOf(S.dur) - .4); changed(); };
-  el.addEventListener('pointerdown', e => { off = G.sun.x - e.clientX; el.setPointerCapture(e.pointerId); root.classList.add('dragging'); sound.wake(); });
-  el.addEventListener('pointermove', e => { if (off === null) return; const x = e.clientX + off; set(msOf(clamp(G.mobile ? (x / G.W - .32) / .56 : (x / G.W - .45) / .44, 0, 1))); day = dayOf(S.dur); dayV = 0; });
-  const drop = () => { if (off === null) return; off = null; root.classList.remove('dragging'); settled(); };
+  el.addEventListener('pointerdown', e => { if (off !== null) return; id = e.pointerId; off = G.sun.x - e.clientX; el.setPointerCapture(e.pointerId); root.classList.add('dragging'); sound.wake(); });
+  el.addEventListener('pointermove', e => { if (off === null || e.pointerId !== id) return; const x = e.clientX + off; set(msOf(clamp(G.mobile ? (x / G.W - .32) / .56 : (x / G.W - .45) / .44, 0, 1))); day = dayOf(S.dur); dayV = 0; });
+  const drop = e => { if (off === null || e.pointerId !== id) return; off = null; root.classList.remove('dragging'); settled(); };
   el.addEventListener('pointerup', drop); el.addEventListener('pointercancel', drop); el.addEventListener('lostpointercapture', drop);
   el.addEventListener('keydown', e => { const k = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10, PageDown: -100, PageUp: 100, Home: -9999, End: 9999 }[e.key]; if (!k) return; e.preventDefault(); sound.wake(); set(S.dur + k * (e.shiftKey && Math.abs(k) === 10 ? 10 : 1)); later(); });
 }
@@ -113,7 +122,7 @@ function changed() {
 }
 const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < .002);
 const isRun = r => r.peak ? same(r.peak, S.peak) : !S.peak && same(r.p, S.p);
-function settled() { save(); $('#live').textContent = `${S.peak ? 'Spring' : css}, ${S.dur} milliseconds. Fits: ${GUIDE[kind][0]}`; testRide(); }
+function settled() { save(); showRun(); $('#live').textContent = `${S.peak ? 'Spring' : css}, ${S.dur} milliseconds. Fits: ${GUIDE[kind][0]}`; testRide(); }
 
 function wobble(f, seed) { let d = ''; for (let i = 0; i <= 24; i++) { const t = i / 24; d += (i ? 'L' : 'M') + (3 + t * 88 + Math.sin(i * 2.1 + seed) * .5).toFixed(1) + ' ' + (4 + f(t) * 19 + Math.cos(i * 1.7 + seed) * .45).toFixed(1); } return d; }
 RUNS.forEach((r, i) => {
@@ -122,21 +131,23 @@ RUNS.forEach((r, i) => {
   b.addEventListener('click', () => { if (r.peak) S.peak = [...r.peak]; else { S.peak = null; S.p = [...r.p]; } if (r.dur) S.dur = r.dur; H1.bv += 200; H2.bv -= 200; changed(); sound.plant(); settled(); });
   $('#runs').append(b);
 });
+// The phone's map is one long strip: keep the chosen run in view without moving the page.
+function showRun(b = $('.run[aria-pressed=true]')) { const m = $('.map'); if (b && m.scrollWidth > m.clientWidth + 2) m.scrollTo({ left: b.offsetLeft - (m.clientWidth - b.offsetWidth) / 2, behavior: calm.matches || !tm ? 'auto' : 'smooth' }); }
 const inp = $('#css');
 inp.addEventListener('focus', () => inp.select());
-inp.addEventListener('input', () => { inp.dataset.typing = 1; const p = parse(inp.value); inp.classList.toggle('bad', !p); if (p) { S.peak = null; S.p = p; changed(); later(); } });
+inp.addEventListener('input', () => { inp.dataset.typing = 1; const got = parseTransition(inp.value); inp.classList.toggle('bad', !got); if (got) { S.peak = null; S.p = got.p; if (got.dur) S.dur = clamp(got.dur, MIN, MAX); changed(); later(); } });
 const doneTyping = () => { delete inp.dataset.typing; inp.classList.remove('bad'); inp.value = css; };
 inp.addEventListener('blur', doneTyping); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { doneTyping(); inp.select(); } });
 $('#copy').addEventListener('click', async e => {
   const b = e.currentTarget, text = `${S.dur}ms ${css}`; let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* blocked */ } t.remove(); }
   if (ok) sound.bell(); else { inp.focus(); inp.select(); }
-  b.textContent = ok ? 'Copied' : 'Press C'; $('#live').textContent = ok ? `Copied ${text}` : 'Value selected, copy it with the keyboard'; clearTimeout(b.t); b.t = setTimeout(() => b.textContent = 'Copy', 1400); b.focus();
+  b.textContent = ok ? 'Copied' : 'Selected'; $('#live').textContent = ok ? `Copied ${text}` : 'Value selected, copy it with the keyboard'; clearTimeout(b.t); b.t = setTimeout(() => b.textContent = 'Copy', 1400); b.focus();
 });
 
 // ---------- ghost ----------
 let ghost = null;
-function syncGhost() { ghost = S.ghost && { f: makeCurve(S.ghost) }; $('#ghost').textContent = ghost ? 'Dismiss ghost' : 'Leave a ghost'; $('#swap').hidden = !ghost; }
+function syncGhost() { ghost = S.ghost && { f: makeCurve(S.ghost), dur: S.ghost.dur || S.dur }; $('#ghost').textContent = ghost ? 'Dismiss ghost' : 'Leave a ghost'; $('#swap').hidden = !ghost; }
 $('#ghost').addEventListener('click', () => { S.ghost = S.ghost ? null : { p: [...S.p], peak: S.peak && [...S.peak], dur: S.dur }; syncGhost(); sound.pluck(); save(); });
 $('#swap').addEventListener('click', () => { const g = S.ghost; S.ghost = { p: S.p, peak: S.peak, dur: S.dur }; Object.assign(S, g); syncGhost(); changed(); settled(); });
 
@@ -144,8 +155,8 @@ $('#swap').addEventListener('click', () => { const g = S.ghost; S.ghost = { p: S
 const parts = ['#toast', '#menu', '#modal'].map(s => $(s)), tog = $('#toggle');
 const flip = () => { const on = tog.getAttribute('aria-checked') !== 'true'; tog.setAttribute('aria-checked', String(on)); $('#village').classList.toggle('lit', on); };
 function play(el) { clearTimeout(el.t); el.classList.toggle('on'); if (el.classList.contains('on')) el.t = setTimeout(() => el.classList.remove('on'), S.dur + 1500); }
-let racer = null;
-function testRide() { for (const el of parts) { clearTimeout(el.t); el.classList.add('on'); el.t = setTimeout(() => el.classList.remove('on'), S.dur + 1500); } flip(); racer = { t: 0, trail: [] }; sound.whoosh(S.dur); }
+let racer = null, times = []; // times: where the finish times hang, so nobody talks over them
+function testRide() { for (const el of parts) { clearTimeout(el.t); el.classList.add('on'); el.t = setTimeout(() => el.classList.remove('on'), S.dur + 1500); } flip(); racer = { ms: 0 }; sound.whoosh(S.dur); }
 parts.forEach(el => el.addEventListener('click', () => { play(el); sound.whoosh(S.dur); })); tog.addEventListener('click', () => { flip(); sound.clunk(); });
 $('#ride').addEventListener('click', () => { sound.clunk(); for (const el of parts) el.classList.remove('on'); requestAnimationFrame(() => requestAnimationFrame(testRide)); });
 
@@ -222,14 +233,16 @@ function drawRider(r) {
 function chairAt(ch) { const up = ch.u < 1, k = up ? ch.u : ch.u - 1, x = up ? G.base + (G.top - G.base) * k : G.top + (G.base - G.top) * k; return [x, cableAt(tops, x) - (up ? 0 : 5 * G.S), Math.sin(tm * 1.4 + ch.u * 20) * .05, !up]; }
 
 function drawRacer(dt) { // rides at the true duration, so x is honest time
-  if (!racer) return; racer.t += dt * 1000 / S.dur; const run = (f, g, col) => {
-    const t = Math.min(1, racer.t), at = q => [toX(q), G.y0 + G.D * f(q)], fade = clamp(1 - (racer.t - 1) * S.dur / 700, 0, 1);
+  times = []; if (!racer) return; racer.ms += dt * 1000; const race = ghost && ghost.dur !== S.dur, run = (f, g, col, dur) => { // each on its own clock
+    const rt = racer.ms / dur, t = Math.min(1, rt), at = q => [toX(q), G.y0 + G.D * f(q)], fade = clamp(1 - (racer.ms - dur) / 700, 0, 1);
     c.lineCap = 'round'; const back = Math.max(0, t - .34) + (1 - fade) * .34;
     for (const [off, w] of [[-9, 3], [-17, 5], [-26, 2.5]]) { c.strokeStyle = col; c.lineWidth = w * G.S; c.beginPath(); for (let q = back + (off + 26) * .004; q <= t; q += .008) { const p = at(q); c.lineTo(p[0], p[1] + off * G.S); } c.stroke(); }
-    if (racer.t < 1.02 + 500 / S.dur) { const p = at(t), s = Math.atan2(at(t + .01)[1] - at(t - .01)[1], at(t + .01)[0] - at(t - .01)[0]); c.save(); c.translate(p[0], p[1]); c.rotate(t >= 1 ? 0 : s); c.scale(G.S * 1.15, G.S * 1.15); if (g) c.globalAlpha = .75; drawFolk(c, g ? 'ghost' : 'racer', { crouch: t >= 1 ? .2 : 1, lean: t >= 1 ? .1 : 1.2, arms: t >= 1 ? 'up' : 'tuck', t: tm }); c.restore(); }
+    if (racer.ms < dur * 1.02 + (race ? 1100 : 500)) { const p = at(t), s = Math.atan2(at(t + .01)[1] - at(t - .01)[1], at(t + .01)[0] - at(t - .01)[0]); c.save(); c.translate(p[0], p[1]); c.rotate(t >= 1 ? 0 : s); c.scale(G.S * 1.15, G.S * 1.15); if (g) c.globalAlpha = .75; drawFolk(c, g ? 'ghost' : 'racer', { crouch: t >= 1 ? .2 : 1, lean: t >= 1 ? .1 : 1.2, arms: t >= 1 ? 'up' : 'tuck', t: tm }); c.restore();
+      if (race && t >= 1) { const x = p[0], y = p[1] - (g ? 118 : 90) * G.S, k = Math.min(1, (racer.ms - dur) / 120), txt = dur + ' ms'; c.save(); c.translate(x, y); c.scale(k, k); c.font = '800 15px "Bricolage Grotesque", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const w = c.measureText(txt).width + 18; times.push([x - w / 2, y - 13, w, 26]); c.fillStyle = col; c.strokeStyle = INK.bordeaux; c.lineWidth = 2; c.beginPath(); c.roundRect(-w / 2, -13, w, 26, 6); c.fill(); c.stroke(); c.fillStyle = INK.bordeaux; c.fillText(txt, 0, 1); c.restore(); }
+    }
   };
-  if (ghost) run(ghost.f, true, INK.white); run(curve, false, INK.butter);
-  if (racer.t > 1 + 900 / S.dur) { racer = null; }
+  if (ghost) run(ghost.f, true, INK.white, ghost.dur); run(curve, false, INK.butter, S.dur);
+  if (racer.ms > Math.max(S.dur, ghost ? ghost.dur : 0) * 1.02 + 1100) racer = null;
 }
 
 // ---------- frame ----------
@@ -261,21 +274,22 @@ function frame(now) {
   for (const t of M.trees) if (!t.d) tree(t);
   drawFace(c, G, M, snow, C, tracks); drawGhostLine(c, G, ghost, C); drawMarkers(c, G, snow, C, S.dur);
   for (const t of M.trees) if (t.d) tree(t);
-  drawGate(c, G.x0, snow.at(G.x0) + 2, G.S, C, 'Start'); drawGate(c, G.x1, snow.at(G.x1) + 2, G.S, C, 'Finish');
   riders.filter(r => r.mode !== 'lift').sort((a, b) => a.lane - b.lane).forEach(drawRider); drawRacer(dt);
   for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 150 * dt; b.vx *= .985; const k = b.t / b.life; if (k < 1) { c.fillStyle = k > .5 ? C.shade : C.snow; c.beginPath(); c.arc(b.x, b.y, b.r * Math.sin(Math.PI * Math.min(1, k * .8 + .2)) * G.S, 0, 7); c.fill(); } } bits = bits.filter(b => b.t < b.life);
   drawFore(c, G, C, tm); if (H1.on) drawFlag(c, G, snow, H1, [G.x0, G.y0], tm, C); if (H2.on) drawFlag(c, G, snow, H2, S.peak ? null : [G.x1, G.y1], tm, C);
+  drawGate(c, G.x0, snow.at(G.x0) + 2, G.S, C, 'Start'); drawGate(c, G.x1, snow.at(G.x1) + 2, G.S, C, 'Finish'); // in front of the poles, or the pole crosses out the word
   if (!still) drawFlakes(c, G, B, C, tm, dt, .4 + par * .3);
-  let prev = []; for (const b of bubbles) { b.t += still ? 0 : dt; b.x = b.who.x; b.y = b.who.y + (b.who.mode === 'lift' ? -4 : b.who.lane - 38 * G.S); let up = 0; if (b.box) for (const q of prev) if (Math.abs(q[0] + q[2] / 2 - b.box[0] - b.w / 2) < (q[2] + b.w) / 2 + 4 && Math.abs(q[1] - (b.y - 14 - b.h)) < q[3] + 6) up = Math.max(up, b.y - 14 - q[1] + 8); b.up = (b.up || 0) + (up - (b.up || 0)) * .25; drawBubble(c, G, b); if (b.box) prev.push(b.box); }
+  let prev = [H1, H2].filter(h => h.on && h.box).map(h => h.box).concat(times); for (const b of bubbles) { b.t += still ? 0 : dt; b.x = b.who.x; b.y = b.who.y + (b.who.mode === 'lift' ? -4 : b.who.lane - 38 * G.S); let up = 0; if (b.box) for (const q of prev) if (Math.abs(q[0] + q[2] / 2 - b.box[0] - b.w / 2) < (q[2] + b.w) / 2 + 4 && Math.abs(q[1] - (b.y - 14 - b.h)) < q[3] + 6) up = Math.max(up, b.y - 14 - q[1] + 8); b.up = (b.up || 0) + (up - (b.up || 0)) * .25; drawBubble(c, G, b); if (b.box) prev.push(b.box); }
   bubbles = bubbles.filter(b => b.t < b.life);
 }
 
 function start(data) {
   let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { /* nothing kept */ }
-  const s = data?.p ? data : kept; if (s?.p?.length === 4) S = { ...S, ...s };
+  const s = data?.p ? data : kept; if (s?.p?.length === 4) S = { ...S, ...s }; else root.classList.add('fresh');
   sound.mute(S.mute); $('#mute').setAttribute('aria-pressed', String(S.mute)); day = dayOf(S.dur);
   changed(); syncGhost(); layout(); changed();
   let q; new ResizeObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(() => { if (root.clientWidth !== G.W || Math.abs(Math.max(innerHeight, 690) - G.viewH) > (G.mobile ? 1e9 : 1)) layout(); }); }).observe(root);
+  new ResizeObserver(() => { if (!G.mobile) return; const was = G.H; stack(); if (Math.abs(G.H - was) > .5) size(); }).observe($('#signs')); showRun();
   addEventListener('resize', () => { if (root.clientWidth !== G.W || !G.mobile) layout(); }); document.fonts?.ready.then(() => layout()); calm.addEventListener?.('change', layout);
   requestAnimationFrame(frame);
 }

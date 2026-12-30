@@ -87,6 +87,7 @@ function start(hot) {
   const typing = e => e.target.matches?.('input, textarea') || $('home').open;
   addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; const k = e.key.toLowerCase(), i = KEYS.indexOf(k); if (k.length === 1 && i >= 0) { if (!e.repeat) shelf.down(i, k); return; } if ((e.key === ' ' || (e.key === 'Enter' && e.target === thing)) && (e.target === thing || e.target === document.body)) { e.preventDefault(); if (!e.repeat) { sound.wake(); keyDown(e.shiftKey); } } });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k.length === 1 && KEYS.includes(k)) shelf.up(k); if ((e.key === ' ' || e.key === 'Enter') && d.kind === 'press' && c.finger?.type === 'push' && !hand) { c.letGo(); wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) shelf.toggle(false); }); // background timers are too slow to keep time
   addEventListener('blur', () => { for (const id of [...shelf.held.keys()]) shelf.up(id); if (c.finger) c.release(); });
 
   // ---------- pulling it bigger
@@ -99,18 +100,24 @@ function start(hot) {
   new ResizeObserver(() => { bleed = Math.round(stage.offsetTop - stage.offsetParent.offsetTop + (stage.offsetParent === document.body ? 0 : 0)); canvas.style.top = -bleed + 'px'; canvas.style.height = stage.clientHeight + bleed + 'px'; place(); wake(); }).observe(stage);
 
   // ---------- going home
-  let demoStyle = null, home = null; $('take').addEventListener('click', () => { const t = home = takeHome(q); $('homeT').textContent = full(q, d.grams); $('tjs').value = t.js; $('tcss').value = t.css; demoStyle ??= document.head.appendChild(document.createElement('style')); demoStyle.textContent = t.css; const b = $('demo'); b.className = t.cls; b.removeAttribute('aria-checked'); b.style.setProperty('--at', 0); $('home').showModal(); });
+  let demoStyle = null, home = null; $('take').addEventListener('click', () => { const t = home = takeHome(q); $('homeT').textContent = full(q, d.grams); $('tjs').value = t.js; $('tcss').value = t.css; demoStyle ??= document.head.appendChild(document.createElement('style')); demoStyle.textContent = t.css; const b = $('demo'); b.className = t.cls; b.removeAttribute('aria-checked'); demoN = 0; b.style.setProperty('--at', 0); b.textContent = { dial: 'Turn me', slider: 'Slide me', rocker: 'Rock me', latch: 'Shut me' }[q.mould] || 'Press me'; if (d.kind === 'flip') { b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', false); } else b.removeAttribute('role'); b.closest('.try').className = 'try ' + q.mould; $('home').showModal(); });
   $('shut').addEventListener('click', () => $('home').close()); $('home').addEventListener('click', e => e.target === $('home') && $('home').close());
   const demo = $('demo'); let demoN = 0; const demoPlay = up => { sound.wake(); if (sound.ctx) sound.play(home.play(up, sound.ctx.sampleRate)); };
   demo.addEventListener('pointerdown', () => { if (d.kind === 'press') demoPlay(false); }); demo.addEventListener('pointerup', () => { if (d.kind === 'press') demoPlay(true); });
-  demo.addEventListener('click', e => { if (d.kind === 'press') { if (!e.detail) demoPlay(false); return; } demoN++; if (d.kind === 'flip') { const on = demo.getAttribute('aria-checked') !== 'true'; demo.setAttribute('aria-checked', on); demoPlay(!on); } else { demo.style.setProperty('--at', demoN); demoPlay(false); } });
+  demo.addEventListener('click', e => { if (d.kind === 'press') { if (!e.detail) demoPlay(false); return; } demoN++; if (d.kind === 'flip') { const on = demo.getAttribute('aria-checked') !== 'true'; demo.setAttribute('aria-checked', on); demoPlay(!on); } else { const span = 2 * (q.n - 1), k = demoN % span; demo.style.setProperty('--at', q.mould === 'slider' ? Math.min(k, span - k) : demoN); // a slider turns round at the end of its track
+      demoPlay(false); } });
   for (const [b, t] of [['cjs', 'tjs'], ['ccss', 'tcss']]) $(b).addEventListener('click', async () => { const el = $(b), was = el.dataset.was ??= el.textContent; let ok = false; try { await navigator.clipboard.writeText($(t).value); ok = true; } catch { $(t).focus(); $(t).select(); try { ok = document.execCommand('copy'); } catch {} } el.textContent = ok ? 'Copied' : 'Selected. Copy it by hand.'; clearTimeout(el._t); el._t = setTimeout(() => el.textContent = was, 1600); });
+
+  // ---------- an invitation
+  // Until somebody touches something, the piece dips by itself now and then, and the ball in the groove goes with it.
+  let alone = true, shy = calm.matches ? 0 : 4, shyAt = performance.now() + 1700; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { shy = 0; alone = false; }, { capture: true, once: true });
+  function invite(now) { if (!shy || now < shyAt || cast || !c.asleep || document.hidden) return; shy--; shyAt = now + 3600; if (d.kind === 'press') { c.push(.012); setTimeout(() => { if (!hand && c.finger?.type === 'push') c.release(); }, 420); } else if (d.kind === 'flip') { const n = c.u > .5 ? -1 : 1; c.push(.02, n); setTimeout(() => { if (!hand) c.release(); }, 90); } else step(1); wake(); }
 
   // ---------- the loop
   let met = { down: 0, up: 0 }, last = performance.now(), motion = Math.min(devicePixelRatio || 1, 1.25), slow = 0, still = 0, back = 0, bleed = 0, sharp = false, topSpeed = 0; gl.onrestore = wake;
   function frame(now) {
-    requestAnimationFrame(frame); const raw = now - last, dt = Math.min(.05, raw / 1000); last = now; const t0 = c.t; topSpeed = 0;
-    if (!c.asleep) c.advance(dt, ev => { topSpeed = Math.max(topSpeed, ev.v); sound.hit(d, ev, Math.max(0, ev.t - t0)); if (ev.type !== 'snap') shake = Math.max(shake, clamp(ev.v * Math.sqrt(d.m) * 14, 0, 9) * (ev.type === 'detent' ? .15 : 1)); if (ev.type === 'bottom' || ev.type === 'top') { if (ev.type === 'bottom' && (d.kind !== 'press' || !met.down || met.up)) met = { down: 0, up: 0 }; const w = ev.type === 'bottom' ? 'down' : 'up'; met[w] = Math.max(met[w], ev.v); $('landed').textContent = [met.down && `Landed at ${met.down.toFixed(2)} m/s`, met.up && `${met.down ? 'came' : 'Came'} back at ${met.up.toFixed(2)}${met.down ? '' : ' m/s'}`].filter(Boolean).join(', ') + '.'; } else if (ev.type === 'detent') $('landed').textContent = `Notch ${((ev.at % q.n) + q.n) % q.n}, passing at ${ev.spin.toFixed(2)} m/s`; });
+    requestAnimationFrame(frame); const raw = now - last, dt = Math.min(.05, raw / 1000); last = now; invite(now); const t0 = c.t; topSpeed = 0;
+    if (!c.asleep) c.advance(dt, ev => { topSpeed = Math.max(topSpeed, ev.v); if (alone) return; sound.hit(d, ev, Math.max(0, ev.t - t0)); if (ev.type !== 'snap') shake = Math.max(shake, clamp(ev.v * Math.sqrt(d.m) * 14, 0, 9) * (ev.type === 'detent' ? .15 : 1)); if (ev.type === 'bottom' || ev.type === 'top') { if (ev.type === 'bottom' && (d.kind !== 'press' || !met.down || met.up)) met = { down: 0, up: 0 }; const w = ev.type === 'bottom' ? 'down' : 'up'; met[w] = Math.max(met[w], ev.v); $('landed').textContent = [met.down && `Landed at ${met.down.toFixed(2)} m/s`, met.up && `${met.down ? 'came' : 'Came'} back at ${met.up.toFixed(2)}${met.down ? '' : ' m/s'}`].filter(Boolean).join(', ') + '.'; } else if (ev.type === 'detent') $('landed').textContent = `Notch ${((ev.at % q.n) + q.n) % q.n}, passing at ${ev.spin.toFixed(2)} m/s`; });
     if (d.kind === 'wheel' || c.finger?.type === 'hold') sound.friction(d, Math.abs(c.v)); else sound.friction(d, 0);
     let moving = !c.asleep || dirty > 0; const castU = cast ? casting(dt) : [0, 0, 0, 0]; if (pour) castU[3] = pouringIn(dt); if (cast || pour || pull) moving = true;
     if (heat > .002 && !(cast && !cast.cracked) && !(pour && !pour.done)) { heat *= Math.exp(-dt * (heat > .5 ? .9 : 1.7)); moving = true; if (heat <= .015) heat = 0; }
@@ -130,7 +137,7 @@ function start(hot) {
     if (!moving || now - bootAt > 1500) { const i = thumbs.findIndex(t => gl.ready(t.o.blank ? 6 : MOULD_IDS.indexOf(t.piece.mould))); if (i >= 0 && !cast) { const t = thumbs.splice(i, 1)[0]; gl.thumb(t.cv, t.piece, t.o); sharp = false; } }
     grip.style.opacity = cast ? 0 : 1; grip.style.pointerEvents = cast ? 'none' : '';
   }
-  const bootAt = performance.now(); say(); place(); groove.draw(d, 0); if (!gl.ok) { thing.style.background = 'radial-gradient(circle, #ff9db0 0 26%, transparent 26.5%)'; $('hintless')?.remove(); }
+  const bootAt = performance.now(); say(); place(); groove.draw(d, 0); 
   requestAnimationFrame(frame); window.claude?.hot?.snapshot?.(state); window.foundry = { get c() { return c; }, get q() { return q; }, get d() { return d; }, get cast() { return cast; }, get motion() { return motion; }, begin: o => begin(sane(o)), thumbs, sound, takeHome };
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

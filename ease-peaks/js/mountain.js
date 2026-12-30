@@ -110,10 +110,16 @@ export function drawGate(c, x, g, S, C, text) {
 
 /** A handle: rope from its end of the run, pole through the snow, pennant on top. The ring you grab is the DOM element. */
 export function drawFlag(c, G, T, h, from, t, C) {
-  const { S } = G, g = T.at(h.x), top = Math.max(8, Math.min(h.y, g) - h.tall * S), foot = Math.max(h.y, g + 14 * S);
+  const { S } = G, g = T.at(h.x), low = Math.min(h.y, g) - h.tall * S, w0 = h.w * Math.max(1, S); let need = 0;
+  for (const x of [G.x0, G.x1]) { // a banner in the way: the pole grows until the pennant flies over it
+    const roof = T.at(x) - 67 * S, a = Math.min(h.x, h.x + h.dir * w0), b = Math.max(h.x, h.x + h.dir * w0);
+    if (b > x - 40 * S && a < x + 40 * S && low + 31 > roof && low < roof + 32 * S) need = low + 35 - roof;
+  }
+  h.up = h.up === undefined ? need : h.up + (need - h.up) * .18;
+  const top = Math.max(8, low - h.up), foot = Math.max(h.y, g + 14 * S);
   if (from) for (const [col, w] of [[INK.white, 5], [INK.cerise, 2.4]]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(from[0], from[1]); const sag = Math.min(26, Math.hypot(h.x - from[0], h.y - from[1]) * .05) * S; c.quadraticCurveTo((from[0] + h.x) / 2, (from[1] + h.y) / 2 + sag, h.x, h.y); c.stroke(); }
   c.lineCap = 'round'; for (const [col, w] of [[INK.white, 7], [INK.bordeaux, 3.6]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(h.x, foot); c.quadraticCurveTo(h.x - h.bend * .3, (foot + top) / 2, h.x - h.bend, top); c.stroke(); }
-  const fx = h.x - h.bend, dir = h.dir, fw = h.w * Math.max(1, S), fh = 27; // cloth
+  const fx = h.x - h.bend, dir = h.dir, fw = h.w * Math.max(1, S), fh = 27; h.box = [Math.min(fx, fx + dir * fw), top, fw, fh]; // cloth
   c.beginPath(); const wave = k => Math.sin(k * 5 - t * 6) * 3.2 * k - h.bend * dir * k * .5;
   for (let i = 0; i <= 8; i++) c.lineTo(fx + dir * fw * i / 8, top + wave(i / 8));
   c.lineTo(fx + dir * (fw - 9), top + fh / 2 + wave(.95)); for (let i = 8; i >= 0; i--) c.lineTo(fx + dir * fw * i / 8, top + fh + wave(i / 8)); c.closePath();
@@ -129,7 +135,7 @@ export function drawBubble(c, G, b) {
   b.box = [x - b.w / 2, y - b.h, b.w, b.h];
   c.save(); c.translate(b.x, y + 12); c.scale(s, s); c.translate(-b.x, -y - 12);
   c.fillStyle = INK.white; c.strokeStyle = INK.bordeaux; c.lineWidth = 2; c.lineJoin = 'round';
-  c.beginPath(); c.roundRect(x - b.w / 2, y - b.h, b.w, b.h, 12); c.stroke(); c.beginPath(); c.moveTo(tx - 7, y - 2); c.lineTo(b.x, y + 11); c.lineTo(tx + 7, y - 2); c.stroke();
+  c.beginPath(); c.roundRect(x - b.w / 2, y - b.h, b.w, b.h, 12); c.stroke(); c.beginPath(); c.moveTo(tx - 7, y - 2); c.lineTo(b.x, y + 11 + (b.up || 0) * .8); c.lineTo(tx + 7, y - 2); c.stroke();
   c.fill(); c.beginPath(); c.roundRect(x - b.w / 2, y - b.h, b.w, b.h, 12); c.fill();
   c.fillStyle = INK.bordeaux; c.textAlign = 'left'; c.textBaseline = 'middle'; b.lines.forEach((l, i) => c.fillText(l, x - b.w / 2 + 12, y - b.h + 17 + i * 19)); c.restore();
 }

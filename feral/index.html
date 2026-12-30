@@ -9,6 +9,7 @@
 <style>
   #splash { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #8fc64a; color: #14361f; font: 400 clamp(64px, 15vw, 190px)/1 Shrikhand, Georgia, serif; transition: opacity .7s, transform .9s cubic-bezier(.6, 0, .2, 1); }
   #splash span { animation: breathe 1.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+  #splash.shut { align-content: center; gap: 24px; text-align: center; } #splash p { max-width: 24em; margin: 0; padding: 0 24px; font: 600 20px/1.4 "Hanken Grotesk", system-ui, sans-serif; }
   #splash.gone { opacity: 0; pointer-events: none; }
   @keyframes breathe { to { transform: scale(1.03, .94); } }
   @media (prefers-reduced-motion: reduce) { #splash span { animation: none; } }

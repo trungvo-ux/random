@@ -9,4 +9,5 @@ Serve the repo root with any static server and open `/feral/`. Architecture and 
 
 - `node --test feral/test/*.mjs`
 - `node tools/shot.mjs "feral/?manual&q=0" --steps feral/dev/smoke.mjs` plays it with real pointer events
+- `feral/dev/abuse.mjs` (same way, also with `--touch --size 390x844`) does everything a visitor should not, and checks for leaks
 - `?q=0` low quality, `?q=1` high and never step down, `?banner` brings the banner early, `?manual` stops the clock (`feral.run(seconds)`)

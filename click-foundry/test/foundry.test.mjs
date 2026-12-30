@@ -48,3 +48,8 @@ test('brass rings, rubber thuds', () => {
 });
 test('an instant tap still clicks all the way and back', () => all((d, n) => { if (d.kind === 'wheel') return; const c = new Control(d), seen = []; c.push(.11); c.letGo(); while (c.t < 1.2) c.step(e => seen.push(e.type)); assert.ok(seen.includes('bottom'), n); assert.equal(c.finger, null); assert.ok(Math.abs(c.u - (d.kind === 'flip' ? 1 : 0)) < .03, n + c.u); }));
 test('everything left alone falls asleep, so nothing redraws for no reason', () => all((d, n) => { const c = new Control(d); c.kick(.3); while (c.t < 4 && !c.asleep) c.step(); assert.ok(c.asleep, n); }));
+
+test('no pair is lost next to another: loudness stays within 11 dB, and a soft latch still sounds', async () => {
+  const { lk } = await import('../dev/loud.mjs'); const all_ = []; all((d, n) => all_.push([lk(mixdown(d, rehearse(d).down, 44100)), n])); all_.sort((a, b) => a[0] - b[0]); assert.ok(all_.at(-1)[0] - all_[0][0] < 11, all_[0] + ' ' + all_.at(-1));
+  for (const a of MATERIAL_IDS) assert.ok(rehearse(make(a, 'latch'), .35).down.length, a + ' latch');
+});

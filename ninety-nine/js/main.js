@@ -42,7 +42,7 @@ const sizeFor = t => { const v = Math.min(W, H * 1.35); return clamp(t.length < 
 function say(text) {
   if (s.pose !== 'slider') sizeMul = s.beat === 'bargain' ? clamp(sizeMul, 0.8, 1.15) : 1;
   const box = $('say'); box.className = ''; box.textContent = ''; $('live').textContent = text;
-  root.style.setProperty('--size', sizeFor(text) + 'px');
+  root.style.setProperty('--size', (game ? Math.min(sizeFor(text), Math.max(30, H * 0.062)) : sizeFor(text)) + 'px'); // it has to fit above the ball
   let t = 0; const list = text.split(' ');
   words = list.map((w, i) => { const o = { w, i, n: list.length, at: t }; t += (60 + snd.syllables(w) * 82 + (/[.,?!]/.test(w) ? 150 : 0)) / Math.min(SPEED, 3); return o; });
   saidAt = performance.now();
@@ -112,11 +112,11 @@ $('again').addEventListener('click', () => {
 });
 
 // ---------- a small game: keep the sixty-first percent in the air ----------
-function startGame() { game = { rally: 0, kick: 0, t: 0, wait: 300 }; $('say').classList.add('gone'); }
-function endGame() { if (game?.x != null && !game.out) { swell(body, body.edge.x, 9); snd.tapSound(); } game = null; el.ball?.setAttribute('r', 0); }
-function serve() { const e = at(body, body.edge.x); Object.assign(game, { x: e.x, y: e.y - box.T, vx: -box.w * 0.05, vy: -Math.sqrt(2 * 900 * box.y * 0.42), dull: 0, out: false, sq: 0 }); game.rally = 0; snd.swoop(true); kick(body, body.edge.x, -420, 5); }
+function startGame() { game = { rally: 0, kick: 0, t: 0, wait: 300, since: 9 }; $('say').classList.add('gone'); }
+function endGame() { if (game?.x != null && !game.out) { swell(body, body.edge.x, 9); snd.tapSound(); } game = null; el.ball?.setAttribute('r', 0); const y = $('say').style; y.transition = 'none'; setTimeout(() => (y.transition = ''), 120); }
+function serve() { const e = at(body, body.edge.x); Object.assign(game, { x: e.x, y: e.y - box.T, vx: -box.w * 0.05, vy: -Math.sqrt(2 * 900 * box.y * 0.42), dull: 0, out: false, sq: 0, since: 9 }); game.rally = 0; snd.swoop(true); kick(body, body.edge.x, -420, 5); }
 function gameStep(dt) {
-  const g = game, G = 900; g.kick = Math.max(0, g.kick - dt); g.sq *= Math.exp(-dt * 9);
+  const g = game, G = 900; g.kick = Math.max(0, g.kick - dt); g.since += dt; g.sq *= Math.exp(-dt * 9);
   if (g.wait > 0) { g.wait -= dt * 1000; if (g.wait <= 0) serve(); return; }
   g.vy += G * dt; g.x += g.vx * dt; g.y += g.vy * dt; const r = box.T * 0.46, left = box.x0, right = at(body, body.edge.x).x;
   if (!g.out && g.x < left + 6) { g.x = left + 6; g.vx = Math.abs(g.vx); }
@@ -124,12 +124,10 @@ function gameStep(dt) {
   if (!g.out && g.vy > 0 && g.y + r > top && g.y < p.y + box.T) {
     if (g.x > right + r * 0.7) g.out = true;
     else {
-      g.y = top - r; const power = Math.sqrt(2 * G * box.y * (0.4 + Math.min(g.rally, 10) * 0.012));
-      if (g.kick > 0) {
-        g.rally++; g.dull = 0; g.vy = -power; g.sq = 1; const aim = lerp(left, right, 0.25 + Math.random() * 0.6); g.vx = (aim - g.x) / (2 * power / G);
-        snd.bounce(g.rally); kick(body, n.u, 520, 4); emit({ kind: 'bounce', rally: g.rally }); $('status').textContent = lastStatus = g.rally > 1 ? `${g.rally} in a row` : 'Good. Again';
-      } else {
-        g.dull++; kick(body, n.u, 300, 5); g.sq = 0.6; snd.tapSound();
+      g.y = top - r; const power = powerOf(g);
+      if (g.kick > 0) hitBall(n.u);
+      else {
+        g.dull++; g.since = 0; g.had = g.rally; kick(body, n.u, 300, 5); g.sq = 0.6; snd.tapSound();
         // left alone it plays by itself, badly
         if (!s.n.bounce && !s.n.drop) { g.vy = -power * 0.8; g.vx = (lerp(left, right, 0.3 + Math.random() * 0.45) - g.x) / (2 * power * 0.8 / G); kick(body, n.u, -260, 5); }
         else { g.vy = -power * (g.dull > 1 ? 0.22 : 0.5); g.vx = g.dull > 1 ? 260 : 140; if (g.dull > 1) g.rally = 0; }
@@ -140,7 +138,16 @@ function gameStep(dt) {
   if (g.x == null) return;
   el.ball.setAttribute('r', r); el.ball.setAttribute('transform', `translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) scale(${1 + g.sq * 0.25} ${1 - g.sq * 0.25 + Math.min(0.2, Math.abs(g.vy) / 5000)})`);
 }
-function gameKick() { if (!game) return; game.kick = 0.21; for (let i = 0; i < N; i++) body.vy[i] -= 330 * Math.sin((i / (N - 1)) * Math.PI); snd.click(-3); }
+const powerOf = g => Math.sqrt(2 * 900 * box.y * (0.4 + Math.min(g.rally, 10) * 0.012));
+function hitBall(u) {
+  const g = game, power = powerOf(g), left = box.x0, right = at(body, body.edge.x).x;
+  g.rally++; g.dull = 0; g.kick = 0; g.vy = -power; g.sq = 1; const aim = lerp(left, right, 0.25 + Math.random() * 0.6); g.vx = (aim - g.x) / (2 * power / 900);
+  snd.bounce(g.rally); kick(body, u, 520, 4); emit({ kind: 'bounce', rally: g.rally }); if (game) $('status').textContent = lastStatus = g.rally > 1 ? `${g.rally} in a row` : 'Good. Again';
+}
+function gameKick() {
+  if (!game) return;
+  if (game.since < 0.14 && game.x != null && !game.out) { game.since = 9; game.rally = game.had; hitBall(nearest(body, game.x, game.y).u); return; } // a hair late still counts
+  game.kick = 0.21; for (let i = 0; i < N; i++) body.vy[i] -= 330 * Math.sin((i / (N - 1)) * Math.PI); snd.click(-3); }
 
 // ---------- hands ----------
 const slidey = () => ['slider', 'volume', 'scroll', 'thermo'].includes(s?.pose);
@@ -221,9 +228,11 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === ' ' && spaceDown) { spaceDown = false; to.release(); } });
 
 let hiddenAt = 0;
+function letGo() { if (spaceDown) { spaceDown = false; to.release(); } hands.cancel(); }
+addEventListener('blur', () => { if (s && !gone) letGo(); });
 document.addEventListener('visibilitychange', () => {
   if (!s || gone) return;
-  if (document.hidden) { hiddenAt = Date.now(); spaceDown = false; hands.cancel(); save(); snd.drone(0, 0); document.title = `Still here. ${Math.round(shown(s))}%`; }
+  if (document.hidden) { hiddenAt = Date.now(); letGo(); save(); snd.drone(0, 0); document.title = `Still here. ${Math.round(shown(s))}%`; }
   else if (hiddenAt) { const secs = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; last = performance.now(); if (secs > 1.5) emit({ kind: 'back', secs, night: secs }); }
 });
 addEventListener('pagehide', () => { if (!gone) save(); });
@@ -292,7 +301,8 @@ function draw(dt) {
   el.ticks.setAttribute('d', tk);
   // words around it
   root.style.setProperty('--scale', sizeMul.toFixed(3));
-  const lift = openish ? R + 54 : ring ? 156 : R + (T * 1.2) + 18; const bottom = Math.round(H - box.y + lift); if (bottom !== draw.b) { draw.b = bottom; root.style.setProperty('--saybottom', bottom + 'px'); }
+  const above = game; // during the game it talks over the ball's head
+  const lift = above ? box.y - H * (H < 520 ? 0.24 : 0.25) : openish ? R + 54 : ring ? 156 : R + (T * 1.2) + 18; const bottom = Math.round(H - box.y + lift); if (bottom !== draw.b) { draw.b = bottom; root.style.setProperty('--saybottom', bottom + 'px'); }
   const drop = Math.round(ring ? 134 : openish ? R + 88 : T * 0.5 + (H < 520 ? 34 : 58)); if (drop !== draw.d) { draw.d = drop; root.style.setProperty('--drop', drop + 'px'); }
   $('say').style.translate = `0 ${scroll.toFixed(0)}px`;
   let st = s.status; if (game && (s.rally || s.n.drop)) st = lastStatus; if (s.pose === 'thermo' && slid) st = `${Math.round(37 + slide * 6)} degrees. You did that`;

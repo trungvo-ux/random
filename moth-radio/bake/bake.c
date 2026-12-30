@@ -92,18 +92,11 @@ static float map(V p, int *mat) {
   if (p.z < -250) d = mx(d, -(p.z + 330));                                     // desk ends at the wall
   U(radio(p, &r), r);
   if (p.z < -120) {
-    // the wall, with the window opening from x -1000 to 470
-    float hole = mx(fabsf(p.x + 265) - 735, 62 - p.y);
+    // the wall, with a wide window opening that ends at x 470
+    float hole = mx(fabsf(p.x + 1165) - 1635, 62 - p.y);
     U(mx(fabsf(p.z + 360) - 30, -hole), WALL);
-    U(sbox(sub(p, v3(-265, 50, -350)), v3(790, 16, 78), 8), FRAME);            // sill
-    U(sbox(sub(p, v3(-1000, 900, -330)), v3(34, 900, 42), 6), FRAME);
+    U(sbox(sub(p, v3(-1165, 50, -350)), v3(1690, 16, 78), 8), FRAME);            // sill
     U(sbox(sub(p, v3(470, 900, -330)), v3(34, 900, 42), 6), FRAME);
-    // open casement on the left, hinged at -966, swung in toward us
-    float ca = .52f, sa = .854f; V q = sub(p, v3(-960, 0, -290)); float hx = q.x * ca + q.z * sa, hz = -q.x * sa + q.z * ca;
-    {
-      U(sbox(v3(hx - 20, p.y - 900, hz), v3(26, 810, 16), 5), FRAME); U(sbox(v3(hx - 470, p.y - 900, hz), v3(26, 810, 16), 5), FRAME);
-      U(sbox(v3(hx - 245, p.y - 116, hz), v3(230, 30, 16), 5), FRAME); U(sbox(v3(hx - 245, p.y - 640, hz), v3(230, 14, 12), 4), FRAME);
-    }
     if (p.x < 440) U(480 - p.x, CURTAIN); else { // curtain, right of the opening
       float w = 26 * sinf(p.x * .047f + .5f * sinf(p.y * .0021f)) + 9 * sinf(p.x * .121f + 1.3f);
       U(mx(mx((fabsf(p.z + 232 - w) - 3) * .5f, 520 + 14 * sinf(p.y * .004f) - p.x), 14 - p.y), CURTAIN);

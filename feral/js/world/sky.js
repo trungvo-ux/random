@@ -42,7 +42,7 @@ export function createSky(U, scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aInk', new THREE.Float32BufferAttribute(L, 2)); g.setIndex(I);
   const hills = new THREE.Mesh(g, unlit(U, {
     side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // blended, but still drawn with the opaque things, right after the dome
-    vertexShader: `attribute vec2 aInk; varying vec2 vI; varying vec3 vP; void main() { vI = aInk; vP = position; vec4 p = projectionMatrix * viewMatrix * vec4(position, 1.); p.z = min(p.z, p.w * .9999); gl_Position = p; }`,
+    vertexShader: `attribute vec2 aInk; varying vec2 vI; varying vec3 vP; void main() { vI = aInk; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vec4 p = projectionMatrix * viewMatrix * w; p.z = min(p.z, p.w * .9999); gl_Position = p; }`,
     fragmentShader: /* glsl */`
     #include <common>
     ${COMMON}
@@ -53,6 +53,7 @@ export function createSky(U, scene) {
     }`,
   }));
   hills.frustumCulled = false; hills.renderOrder = -9; scene.add(hills);
+  return a => { hills.rotation.y = a * .9; }; // the ranges are flat strips behind the reserve, so they turn most of the way with the view, or they would tilt
 }
 
 // Studio-like reflections so the enamel animals get crisp highlights: a day set and a night set, cross-faded into the live map.

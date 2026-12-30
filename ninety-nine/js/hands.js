@@ -44,5 +44,6 @@ export function makeHands(el, { hit, onPost, slidey, playing, to }) {
   };
   el.addEventListener('pointerdown', begin); el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('pointerleave', () => { if (!mode) p.on = false; }); el.addEventListener('contextmenu', e => e.preventDefault());
-  return { pointer: p, cancel() { clearTimeout(timer); if (mode === 'bar') to.release(); mode = null; p.down = false; id = null; } };
+  // Let go of everything, wherever the hand was: the tab went away or the bar did.
+  return { pointer: p, cancel() { clearTimeout(timer); const m = mode; mode = null; id = null; p.down = p.on = false; if (m === 'post') to.postEnd(); if (m === 'bar' || m === 'slide') to.release(); if (m === 'bar' && tip && moved > 14) to.drop(); } };
 }
