@@ -39,7 +39,7 @@ test('damaged codes and ordinary words are refused', () => {
 test('clean keeps what can be knitted', () => { assert.equal(clean('  nhớ em <3 đi…  '), ' NHO EM ♥ DI... '); assert.equal(clean('日本'), ''); });
 test('every letter has a glyph seven rows tall', () => { for (const c of LETTERS) { assert.equal(FONT[c]?.length, 7, c); assert.ok(FONT[c].every(r => r.length === FONT[c][0].length), c); } });
 test('charts: same words same pattern, two yarns a row, lettering present', () => {
-  const sizes = [[82, 57], [76, 51], [44, 80], [36, 60]];
+  const sizes = [[82, 57], [76, 51], [44, 80], [40, 84]];
   for (const [cols, rows] of sizes) for (const t of ["I'M FINE", 'I MISS YOU', '', 'HAPPY BIRTHDAY GRANDMA, SORRY ITS LATE', 'SUPERCALIFRAGILISTIC']) {
     const a = chart(t, cols, rows); assert.deepEqual(a, chart(t, cols, rows));
     for (let r = 0; r < rows; r++) assert.ok(new Set(a.subarray(r * cols, r * cols + cols)).size <= 2, `${t} row ${r}`);

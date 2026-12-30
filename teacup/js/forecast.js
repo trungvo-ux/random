@@ -1,5 +1,5 @@
 // The shipping forecast. Takes what was measured, returns one line for the wireless.
-import { beaufort, clamp } from './weather.js';
+import { beaufort } from './weather.js';
 
 const POINTS = ['northerly', 'northeasterly', 'easterly', 'southeasterly', 'southerly', 'southwesterly', 'westerly', 'northwesterly'];
 // Wind is named for where it comes from. +x is the handle (east), +y is towards the drinker (south).
@@ -32,10 +32,14 @@ export function hazard(s) {
   return '';
 }
 
+// The middle of the cup always turns over a little, so it has to earn its mention.
+const weight = (a, s) => a.wind * (a.name === s.lastArea ? 1.2 : 1) * (a.name === 'Dregs' ? 0.6 : 1);
+const worst = s => s.areas.reduce((a, b) => weight(b, s) > weight(a, s) ? b : a);
+
 export function forecast(s) {
   if (s.level < 0.03) return `Dregs: leaves, settled. Visibility: ${visibility(s)}.`;
   // report the windiest area, sticking with the last one unless another is clearly worse
-  const best = s.areas.reduce((a, b) => b.wind * (b.name === s.lastArea ? 1.2 : 1) > a.wind * (a.name === s.lastArea ? 1.2 : 1) ? b : a);
+  const best = worst(s);
   const f = beaufort(best.wind), mean = Math.hypot(best.vx, best.vy);
   const cyclonic = s.power > 0.6 && Math.abs(s.swirl) > 0.55;
   const gusts = beaufort(s.peak ?? best.wind);
@@ -48,5 +52,4 @@ export function forecast(s) {
     : s.temp < 0.2 ? ' Temperature: a disappointment.' : s.temp < 0.4 ? ' Temperature: drink up.' : s.trend > 0.05 && f >= 4 ? ' Rising.' : '';
   return line + tail;
 }
-export const area = s => s.areas.reduce((a, b) => b.wind * (b.name === s.lastArea ? 1.2 : 1) > a.wind * (a.name === s.lastArea ? 1.2 : 1) ? b : a).name;
-export { clamp };
+export const area = s => worst(s).name;

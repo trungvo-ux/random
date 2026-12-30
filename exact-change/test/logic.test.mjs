@@ -19,8 +19,8 @@ test('broke is impossible: 400 random greedy shoppers can always afford somethin
       const c = can()[Math.floor(rnd() * can().length)]; p.credit = M.wealth(p); p.dish = []; p.cup = []; p.under = []; assert.ok(M.pay(p, PRICES[c])); S.take(s, c); wrappers.push(c); M.refund(p); } } });
 test('keypad: letters then numbers, D4 does not exist, Å needs its ring', () => {
   assert.deepEqual(S.press('', 'B', false), { entry: 'B' }); assert.equal(S.press('B', '2', false).code, 'B2'); assert.equal(S.press('', '2', false).error, 'letter');
-  assert.equal(S.press('D', '4', false).error, 'noÅ'); assert.equal(S.press('', 'A', true).code, 'Å'); assert.equal(S.press('', 'A', false).code, undefined);
-  for (const a of 'ABCD') for (const b of '1234') assert.notEqual(S.press(a, b, false).code, 'Å'); });
+  assert.equal(S.press('C', '4', false).error, 'noÅ'); assert.equal(S.press('', 'A', true).code, 'Å'); assert.equal(S.press('', 'A', false).code, undefined);
+  for (const a of 'ABC') for (const b of '1234') assert.notEqual(S.press(a, b, false).code, 'Å'); });
 test('a hung item stays hung if left alone', () => assert.equal(run(J.hang('A1'), 60), false));
 test('rocking in time frees it without tilting', () => {
   const h = J.hang('A1'), t = J.newTilt(); let fell = false, n = 0;

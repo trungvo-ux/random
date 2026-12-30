@@ -16,7 +16,7 @@ export function logStir(l, x0, y0, x1, y1, dt) {
   return l;
 }
 export function signature(l) {
-  return { turns: Math.abs(l.net), hand: Math.sign(l.net) || 1, round: l.path > 0.2 ? clamp(l.gross * 2 * Math.PI * Math.max(0.15, l.rSum / (l.rK || 1)) / l.path) : 0,
+  return { turns: Math.abs(l.net), hand: Math.sign(l.net) || 1, round: l.path > 0.2 ? clamp(l.gross * 2 * Math.PI * Math.max(0.15, l.rSum / (l.rK || 1)) / l.path) * Math.sqrt(Math.abs(l.net) / (l.gross || 1)) : 0,
     flips: l.flips, reach: l.rK ? l.rSum / l.rK : 0, storm: l.storm, path: l.path, lean: l.sx + l.sy > 0 ? l.sx / (l.sx + l.sy) : 0.5 };
 }
 const nth = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? 'many';

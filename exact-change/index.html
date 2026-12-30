@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Exact Change</title>
+<meta name="claude:search" content="Exact Change is a vending machine on an arctic jetty at 3 am in June, when the sun is still up. It sells small moments instead of snacks. You feed it coins, key in a code, rock it when something jams, open each wrapper by hand, and play what is inside. It remembers how you treated it, and one slot cannot be bought in the ordinary way.">
+<meta name="theme-color" content="#F6B7BE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Barlow+Condensed:wght@600&family=Berkshire+Swash&family=Big+Shoulders+Display:wght@900&family=Bowlby+One&family=Bungee&family=Chango&family=EB+Garamond:ital,wght@1,500&family=Londrina+Solid&family=Modak&family=Oleo+Script&family=Rammetto+One&family=Ultra&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <canvas id="c" aria-hidden="true"></canvas>
+  <h1 class="sr">Exact Change, a vending machine that sells small moments</h1>
+  <div id="hot" role="group" aria-label="Vending machine"></div>
+  <button id="hand" type="button" hidden></button>
+  <button id="drop" type="button" hidden>Put it down</button>
+  <button id="mute" type="button" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="on" d="M15 9q2.500 3 0 6M17.800 6.500q4.600 5.500 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M15.500 9.500l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

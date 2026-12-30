@@ -53,17 +53,19 @@ export function big(ch, sx, sy) {
   } } return out;
 }
 
+const SALT = 'b'; // chosen because the opening pair of messages looks good in it
 // Border motifs. Each returns { w, rows: boolean[][] }, symmetric left to right.
 const mot = s => { const r = s.split('/').map(x => [...x].map(c => c === '#')); return { w: r[0].length, rows: r }; };
 const CLASSICS = [
-  mot('#...#.../.#.#.#.#/..#...#.'.replace('.#.#.#.#', '.#.#.#.#')), mot('...#..../..###.../.##.##../##...##./.##.##../..###.../...#....'),
+  mot('..#../.###./##.##/#...#'.replace(/.(?=\/|$)/g, '')), mot('...#..../..###.../.##.##../##...##./.##.##../..###.../...#....'),
   mot('.....#....../....###...../.#..###..#../.##.###.##../.###.#.###../..###.###.../#####.#####./..###.###.../.###.#.###../.##.###.##../.#..###..#../....###...../.....#......'),
   mot('...#..../...#..../..###.../..###.../.#####../.#####../#######./...#....'), mot('.##.##../#######./#######./.#####../..###.../...#....'), mot('##..##../..##..##/##..##..'), mot('#...../##...#/.##.##/..###./...#..'),
 ];
 function invented(r) { // a random tile folded down the middle and across the waist always looks intended
-  const half = 3 + Math.floor(r() * 4), w = half * 2, h = 5 + 2 * Math.floor(r() * 3), mid = h >> 1, q = [];
-  for (let y = 0; y <= mid; y++) { q.push([]); for (let x = 0; x <= half; x++) { const d = Math.abs(x / half + y / mid - 1); q[y].push(d < .2 ? r() < .92 : r() < .34); } }
-  q[mid][0] = q[mid][half] = true;
+  const half = 3 + Math.floor(r() * 4), w = half * 2, h = 5 + 2 * Math.floor(r() * 3), mid = h >> 1, q = [], square = r() < .3, first = r() < .5, thick = r() < .5 ? 1 : 2, rings = Array.from({ length: half * 2 + 1 }, (_, i) => i > half ? r() < .5 : (Math.floor(i / thick) % 2 === 0) === first);
+  for (let i = half + 2; i < rings.length; i++) rings[i] = rings[half + 1];
+  for (let y = 0; y <= mid; y++) { q.push([]); for (let x = 0; x <= half; x++) { const d = square ? Math.max(half - x, (mid - y) * half / mid) : half - x + (mid - y) * half / mid; q[y].push(rings[Math.min(rings.length - 1, Math.round(d))]); } }
+  if (q.flat().every(v => v === q[0][0])) q[mid][half] = !q[mid][half];
   const rows = []; for (let y = 0; y < h; y++) { const a = q[y <= mid ? y : h - 1 - y]; rows.push(Array.from({ length: w }, (_, x) => a[Math.abs(x - half)])); }
   return { w, rows };
 }
@@ -74,7 +76,7 @@ function border(r, n) {
   while (out.length < n && guard++ < 40) {
     const left = n - out.length;
     if (left < 5) { const a = pick(); while (out.length < n) out.push(solid(out.length % 2 ? a : 0)); break; }
-    const fits = CLASSICS.filter(m => m.rows.length + 2 <= left), m = r() < .55 && fits.length ? fits[Math.floor(r() * fits.length)] : invented(r);
+    const fits = CLASSICS.filter(m => m.rows.length + 2 <= left), m = r() < .6 && fits.length ? fits[Math.floor(r() * fits.length)] : invented(r);
     if (m.rows.length + 2 > left) continue;
     const ground = r() < .5 ? pick() : 0, ink = r() < .35 ? 1 : pick();
     out.push(solid(ground || ink)); m.rows.forEach((row, y) => out.push({ m, y, a: ground, b: ink })); out.push(solid(ground || ink));
@@ -83,7 +85,7 @@ function border(r, n) {
   return out.slice(0, n);
 }
 export function chart(text, cols, rows) {
-  const out = new Uint8Array(cols * rows), r = rng(hash(text || 'nothing')), L = layout(text, cols, rows - 2);
+  const out = new Uint8Array(cols * rows), r = rng(hash(SALT + text)), L = layout(text, cols, rows - 2);
   const h = L ? L.h + 4 : Math.min(9, rows >> 2), low = Math.floor((rows - h) / 2), high = low + h, mid = Math.floor(cols / 2);
   const paint = (row, y) => { for (let c = 0; c < cols; c++) { const m = row.m; out[y * cols + c] = m ? (m.rows[row.y][(((c - mid) + (m.w >> 1)) % m.w + m.w) % m.w] ? row.b : row.a) : row.a; } };
   // One border, reflected about the words. When the space is uneven the spare row goes at the hem.

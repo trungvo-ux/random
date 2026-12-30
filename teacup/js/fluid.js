@@ -18,9 +18,9 @@ void main(){vec2 s=S(uv);float r=length(s);if(r>.995){o=vec4(0);return;}
  // Milk is heavier than tea. Its weight points along a slowly turning field of convection cells and away
  // from wherever it was poured, so the front is a Rayleigh-Taylor interface and grows fingers.
  vec2 d=texture(uD,uv).xy;float milk=d.x+.5*d.y;
- if(milk>.002){vec2 q=s*4.6;vec2 n=vec2(sin(q.y*1.7+T*.23+sin(q.x*1.1))+.6*sin(q.x*3.1-q.y*2.3+T*.31),cos(q.x*1.9-T*.19+sin(q.y*1.3))+.6*cos(q.y*2.9+q.x*2.1+T*.27));
+ if(milk>.002){vec2 q=s*6.2;vec2 n=vec2(sin(q.y*1.7+T*.23+sin(q.x*1.1))+.6*sin(q.x*3.1-q.y*2.3+T*.31),cos(q.x*1.9-T*.19+sin(q.y*1.3))+.6*cos(q.y*2.9+q.x*2.1+T*.27));
   vec2 w=s-pour.xy;float R=length(w)+.05;
-  v+=dt*min(milk,1.3)*(n*conv*.30+w/R*pour.w*1.5*exp(-R*1.3));}
+  v+=dt*min(milk,1.3)*(n*conv*.13+w/R*pour.w*(1.0+.75*sin(atan(w.y,w.x)*9.+R*7.))*exp(-R*1.5));}
  // convection from heat alone
  v+=dt*conv*.03*vec2(sin(s.y*7.+T*.2),cos(s.x*6.-T*.17));
  // the cyclone: latent heat keeps an organised vortex turning around its eye
@@ -37,7 +37,7 @@ const DIV = HEAD + `uniform sampler2D uV;uniform vec4 pour,storm;void main(){vec
  // things welling up: the pour, and the calm water rising in the eye
  float src=pour.z*g(s-pour.xy,.13)*9.+storm.w*abs(storm.z)*g(s-storm.xy,.10)*.9;o=vec4(d-src*2.*px.x,0,0,1);}`;
 const JAC = HEAD + `uniform sampler2D uP,uDiv;float P(vec2 q,float c){return length(S(q))>.99?c:texture(uP,q).x;}
- void main(){float c=texture(uP,uv).x;o=vec4((P(uv-vec2(px.x,0),c)+P(uv+vec2(px.x,0),c)+P(uv-vec2(0,px.y),c)+P(uv+vec2(0,px.y),c)-texture(uDiv,uv).x)*.25,0,0,1);}`;
+ void main(){float c=texture(uP,uv).x;o=vec4((P(uv-vec2(px.x,0),c)+P(uv+vec2(px.x,0),c)+P(uv-vec2(0,px.y),c)+P(uv+vec2(0,px.y),c)-texture(uDiv,uv).x)*.2496,0,0,1);}`;
 const GRAD = HEAD + `uniform sampler2D uP,uV;float P(vec2 q,float c){return length(S(q))>.99?c:texture(uP,q).x;}
  void main(){if(length(S(uv))>.995){o=vec4(0);return;}float c=texture(uP,uv).x;vec2 v=texture(uV,uv).xy-.5*vec2(P(uv+vec2(px.x,0),c)-P(uv-vec2(px.x,0),c),P(uv+vec2(0,px.y),c)-P(uv-vec2(0,px.y),c));o=vec4(v,c*2.*px.x/dt,0);}`;
 // height, vertical speed, foam
@@ -45,25 +45,25 @@ const WAVE = HEAD + `uniform sampler2D uW,uV;uniform vec2 tilt;uniform float c2,
  vec2 W(vec2 q,vec2 c){return length(S(q))>.985?c:texture(uW,q).xy;}
  void main(){vec2 s=S(uv);float r=length(s);if(r>1.){vec2 q=s/r*.98*.5+.5;o=vec4(texture(uW,q).xy,0,0);return;}
  vec3 v=texture(uV,uv).xyz;vec2 b=uv-.5*dt*v.xy*.55;vec4 w=texture(uW,b);
- float dx=2.*px.x;float lap=(W(uv-vec2(px.x,0),w.xy).x+W(uv+vec2(px.x,0),w.xy).x+W(uv-vec2(0,px.y),w.xy).x+W(uv+vec2(0,px.y),w.xy).x-4.*w.x)/(dx*dx);
- float rest=clamp(v.z*.032,-.30,.12)+dot(tilt,s);
+ float dx=2.*px.x;float lap=(W(b-vec2(px.x,0),w.xy).x+W(b+vec2(px.x,0),w.xy).x+W(b-vec2(0,px.y),w.xy).x+W(b+vec2(0,px.y),w.xy).x-4.*w.x)/(dx*dx);
+ float rest=clamp(v.z*.030,-.17,.10)+dot(tilt,s);
  rest-=blow.w*.05*g(s-blow.xy,.16);
  float hv=w.y+dt*(c2*lap-9.*(w.x-rest)-damp*w.y);float h=w.x+dt*hv;
  float foam=texture(uW,uv-.5*dt*v.xy).z;foam=foam*exp(-dt*.55)+dt*(smoothstep(.9,2.6,abs(hv))*1.4*storm+smoothstep(-6.,-22.,lap)*2.2*storm);
  o=vec4(clamp(h,-.4,.4),clamp(hv,-6.,6.),clamp(foam,0.,1.2),0);}`;
-const DYE = HEAD + `uniform sampler2D uD,uV;uniform vec4 pour,bag,storm;uniform float tan_,skin,strength;
+const DYE = HEAD + `uniform sampler2D uD,uV;uniform vec4 pour,bag,storm;uniform float gain,skin,strength;
  vec4 cat(vec2 q){vec2 sz=1./px,p=q*sz-.5,f=fract(p),b=(floor(p)+.5)*px;vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f);vec2 w12=w1+w2,t0=b-px,t3=b+2.*px,t12=b+w2/w12*px;
   vec4 c=texture(uD,vec2(t12.x,t0.y))*w12.x*w0.y+texture(uD,vec2(t0.x,t12.y))*w0.x*w12.y+texture(uD,t12)*w12.x*w12.y+texture(uD,vec2(t3.x,t12.y))*w3.x*w12.y+texture(uD,vec2(t12.x,t3.y))*w12.x*w3.y;
   float W=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;return max(c/W,0.);}
  void main(){vec2 s=S(uv);float r=length(s);if(r>1.){s/=r;}vec2 u=s*.5+.5;
  vec2 v=texture(uV,u).xy;v=texture(uV,u-.25*dt*v).xy;vec4 d=cat(u-.5*dt*v);d.y=texture(uD,u-.5*dt*v*.72).y;
- float pg=pour.z*g(s-pour.xy,.085);d.x+=pg*dt*7.;
+ float pg=pour.z*g(s-pour.xy,.085);d.x+=pg*dt*11.;
  // clouds sink and dissolve; in a storm deep milk is drawn up again in spiral bands, and the eye clears
- float down=d.x*(1.-exp(-dt*.045));d.x-=down;d.y+=down*.8;
+ float down=d.x*(1.-exp(-dt*.045));d.x-=down;d.y+=down*.95;
  if(storm.w>.01){vec2 e=s-storm.xy;float R=length(e),a=atan(e.y,e.x),sg=sign(storm.z);
-  float band=smoothstep(.1,.9,.5+.5*sin(sg*a*2.+log(R+.04)*6.5-T*1.1*1.));band*=smoothstep(.10,.24,R);
-  float up=min(d.y,storm.w*dt*band*1.1*d.y);d.x+=up*1.1;d.y-=up;float dn=d.x*storm.w*dt*(.95*(1.-band)+3.*smoothstep(.17,.07,R));d.x-=dn;d.y+=dn*.9;}
- d.x*=exp(-dt*.004);
+  float band=smoothstep(.1,.9,.5+.5*sin(sg*a*2.+log(R+.04)*4.6-T*1.1));band*=smoothstep(.10,.24,R);
+  float up=min(d.y,storm.w*dt*band*2.6*d.y);d.x+=up;d.y-=up;float dn=d.x*storm.w*dt*(2.4*(1.-band)+3.*smoothstep(.17,.07,R));d.x-=dn;d.y+=dn;d.xy*=exp(-dt*storm.w*2.2*smoothstep(.24,.08,R));}
+ d.xy*=1.+gain*dt;
  d.z=mix(d.z,strength,dt*.02)+bag.w*dt*g(s-bag.xy,.12)*1.6;
  float sp=length(v);d.w=clamp(d.w+dt*(skin*1.0*smoothstep(1.02,.7,r+.0*sp)-d.w*sp*2.6),0.,1.)*step(.0,skin+1.);if(skin<=0.)d.w*=exp(-dt*.25);
  o=min(d,vec4(3.));}`;
@@ -97,9 +97,9 @@ export class GPUFluid {
     for (let i = 0; i < this.iters; i++) { this.pass(p.jac, this.Pr.b, { uP: this.Pr.a.tex, uDiv: this.D.tex }); this.Pr.swap(); }
     this.pass(p.grad, this.V.b, { uP: this.Pr.a.tex, uV: this.V.a.tex, dt }); this.V.swap();
     if (f.drops.length) { const k = Math.min(64, f.drops.length / 4); gl.bindFramebuffer(gl.FRAMEBUFFER, this.W.a.fb); gl.viewport(0, 0, this.wn, this.wn); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(this.dva); gl.bindBuffer(gl.ARRAY_BUFFER, this.db); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(f.drops.slice(0, k * 4))); p.drop.use({ size: this.wn }); gl.drawArrays(gl.POINTS, 0, k); gl.disable(gl.BLEND); gl.bindVertexArray(this.quad); }
-    const c2 = Math.min(0.2, 0.45 * (2 / this.wn) ** 2 / (dt * dt));
+    const c2 = Math.min(0.2, 0.42 * (2 / this.wn) ** 2 / (dt * dt));
     this.pass(p.wave, this.W.b, { uW: this.W.a.tex, uV: this.V.a.tex, dt, tilt: f.tilt, c2, damp: f.damp, storm: f.storm[3], blow: f.blow }); this.W.swap();
-    this.pass(p.dye, this.Y.b, { uD: this.Y.a.tex, uV: this.V.a.tex, dt, T, pour: f.pour, bag: f.bag, storm: f.storm, skin: f.skin, strength: f.strength }); this.Y.swap();
+    this.pass(p.dye, this.Y.b, { uD: this.Y.a.tex, uV: this.V.a.tex, dt, T, pour: f.pour, bag: f.bag, storm: f.storm, skin: f.skin, strength: f.strength, gain: f.gain }); this.Y.swap();
     this.pass(p.surf, this.F, { uW: this.W.a.tex }); gl.bindVertexArray(null); this.read();
   }
   read() {
@@ -146,7 +146,7 @@ export class CPUFluid {
     const c2 = 0.2, H = (q, k) => inside(k % n, (k / n) | 0) ? h[k] : h[q];
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const q = j * n + i, x = X(i), y = X(j); if (!inside(i, j)) continue; const lap = (H(q, q - 1) + H(q, q + 1) + H(q, q - n) + H(q, q + n) - 4 * h[q]) / (dx * dx), rest = Math.max(-0.3, Math.min(0.12, p[q] * dx / dt * 0.032)) + f.tilt[0] * x + f.tilt[1] * y - f.blow[3] * 0.05 * G(x - f.blow[0], y - f.blow[1], 0.16); hv[q] += dt * (c2 * lap - 9 * (h[q] - rest) - f.damp * hv[q]); }
     for (let q = 0; q < n * n; q++) { h[q] = Math.max(-0.4, Math.min(0.4, h[q] + dt * hv[q])); this.fo[q] = Math.min(1.2, this.fo[q] * (1 - 0.55 * dt) + (Math.abs(hv[q]) > 1.4 ? dt * 1.2 * pw : 0)); }
-    this.adv(m, dt); this.adv(dp, dt, 0.72); this.adv(this.sk, dt); this.adv(this.tn, dt);
+    this.adv(m, dt); this.adv(dp, dt, 0.72); for (let q = 0; q < n * n; q++) { m[q] *= 1 + f.gain * dt; dp[q] *= 1 + f.gain * dt; } this.adv(this.sk, dt); this.adv(this.tn, dt);
     const { S, Dy, Ve, grid: g } = this;
     for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) {
       const x = X(i), y = X(j), sp = Math.hypot(u[q], v[q]); m[q] += f.pour[2] * G(x - f.pour[0], y - f.pour[1], 0.085) * dt * 7; const dn = m[q] * 0.045 * dt; m[q] -= dn; dp[q] += dn * 0.8;
@@ -160,4 +160,4 @@ export class CPUFluid {
   clear() { for (const k of ['u', 'v', 'p', 'h', 'hv', 'm', 'dp', 'tn', 'sk', 'fo']) this[k].fill(0); }
 }
 // everything the tea can be told in one step
-export const still = () => ({ dt: 1 / 60, time: 0, spoonA: [0, 0, 0, 0], spoonV: [0, 0, 0.1, 0], storm: [0, 0, 0, 0], blow: [0, 0, 0.3, 0], blowD: [0, 0, 0, 0], pour: [0, 0, 0, 0], bag: [0, 0, 0, 0], body: new Float32Array(24), bodyR: new Float32Array(12), conv: 1, eps: 0.3, drops: [], tilt: [0, 0], damp: 0.5, skin: 0, strength: 0 });
+export const still = () => ({ dt: 1 / 60, time: 0, spoonA: [0, 0, 0, 0], spoonV: [0, 0, 0.1, 0], storm: [0, 0, 0, 0], blow: [0, 0, 0.3, 0], blowD: [0, 0, 0, 0], pour: [0, 0, 0, 0], bag: [0, 0, 0, 0], body: new Float32Array(24), bodyR: new Float32Array(12), conv: 1, eps: 0.3, drops: [], tilt: [0, 0], damp: 0.5, gain: 0, skin: 0, strength: 0 });

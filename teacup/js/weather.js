@@ -47,20 +47,20 @@ export function stepSkin(skin, { temp, wind, milk }, dt) {
 
 // Reduce the readback grid (n by n cells of 8 floats: vx, vz, height, milk, curl, deep milk, foam, skin).
 export function measure(g, n) {
-  const m = { wind: 0, swirl: 0, wave: 0, milk: 0, deep: 0, peak: 0, eye: { x: 0, y: 0 }, areas: [] };
+  const m = { wind: 0, swirl: 0, wave: 0, milk: 0, deep: 0, mass: 0, peak: 0, eye: { x: 0, y: 0 }, areas: [] };
   const area = ['Rim', 'Handle', 'Saucer', 'Spout', 'Dregs'].map(name => ({ name, vx: 0, vy: 0, sp: 0, wave: 0, k: 0 }));
   let k = 0, h1 = 0, h2 = 0, sw = 0, sp = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = (i + 0.5) / n * 2 - 1, y = (j + 0.5) / n * 2 - 1, r = Math.hypot(x, y); if (r > 0.93) continue;
     const o = (j * n + i) * 8, vx = g[o], vy = g[o + 1], h = g[o + 2], s = Math.hypot(vx, vy), c = g[o + 4];
     k++; m.wind += s * s; h1 += h; h2 += h * h; m.peak = Math.max(m.peak, s);
-    m.milk += clamp(g[o + 3] * 1.5); m.deep += clamp(g[o + 5]);
+    m.milk += clamp(g[o + 3] * 1.5); m.deep += clamp(g[o + 5]); m.mass += g[o + 3] + g[o + 5];
     if (r > 0.15) { sw += (x * vy - y * vx) / r; sp += s; }
     const a = area[r < 0.34 ? 4 : Math.abs(x) > Math.abs(y) ? (x > 0 ? 1 : 3) : (y > 0 ? 2 : 0)];
     a.k++; a.vx += vx; a.vy += vy; a.sp += s; a.wave += h * h;
   }
   k = k || 1; m.wind = Math.sqrt(m.wind / k); m.wave = 4 * Math.sqrt(Math.max(0, h2 / k - (h1 / k) ** 2)); // significant wave height: four sigma
-  m.milk /= k; m.deep /= k; m.swirl = sp > 1e-6 ? sw / sp : 0;
+  m.milk /= k; m.deep /= k; m.mass /= k; m.swirl = sp > 1e-6 ? sw / sp : 0;
   // eye: centre of the vorticity that agrees with the overall spin
   let w = 0, ex = 0, ey = 0; const sg = Math.sign(m.swirl) || 1;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
