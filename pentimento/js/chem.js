@@ -1,13 +1,15 @@
 // The chemistry of a dirty picture. Pure. Every amount is 0..1 per cell and never negative.
 // From the top: dirt, varnish, over (someone's later improvements), upper, inter (a thin varnish between), lower.
 export const CW = 300, CH = 360, FIELDS = ['dirt', 'varnish', 'over', 'upper', 'inter', 'lower', 'gel', 'ripe', 'fill', 'heat'];
-export const SIDE_CAPACITY = 9000, WARN = .55, HURT = 1;
+export const SIDE_CAPACITY = 19000, WARN = .55, HURT = 1;
 export function sheet(w = CW, h = CH) { const s = { w, h }; for (const f of FIELDS) s[f] = new Float32Array(w * h); s.dirt.fill(1); s.varnish.fill(1); s.upper.fill(1); s.inter.fill(1); s.lower.fill(1); s.hue = new Uint8Array(w * h); return s; }
 export function addOver(s, list, W = 1000, H = 1200) { for (const o of list) { const cx = o.x / W * s.w, cy = o.y / H * s.h, rx = o.rx / W * s.w, ry = o.ry / H * s.h; // nobody overpaints in a neat oval
   each(s, cx, cy, rx * 1.2, ry * 1.2, (i, d) => { const a = Math.atan2(((i / s.w | 0) - cy) / ry, (i % s.w - cx) / rx); if (Math.sqrt(d) * 1.2 < 1 + .07 * Math.sin(a * 3 + o.x) + .05 * Math.sin(a * 7 + o.y) + .025 * Math.sin(a * 17)) s.over[i] = 1; }); } return s; }
 export function each(s, cx, cy, rx, ry, f) { const x0 = Math.max(0, Math.ceil(cx - rx)), x1 = Math.min(s.w - 1, Math.floor(cx + rx)), y0 = Math.max(0, Math.ceil(cy - ry)), y1 = Math.min(s.h - 1, Math.floor(cy + ry)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (d <= 1) f(y * s.w + x, d); } }
 const take = (a, i, k) => { const t = Math.min(a[i], Math.max(0, k)); a[i] -= t; if (a[i] < .012) a[i] = 0; return t; };
-export const grip = load => load < .7 ? 1 : Math.max(.08, 1 - (load - .7) * 3);
+// Every conservator starts with a test window: one tidy patch, rubbed clean, to see what is there.
+export function testWindow(s, [x, y, rx, ry], W = 1000, H = 1200) { const cx = x / W * s.w, cy = y / H * s.h, a = rx / W * s.w, b = ry / H * s.h; each(s, cx, cy, a * 1.5, b * 1.5, i => { const u = Math.abs(i % s.w - cx) / a, v = Math.abs((i / s.w | 0) - cy) / b, e = Math.pow(u ** 4 + v ** 4, .25), k = Math.min(1, Math.max(0, (e - .86) / .2)); s.dirt[i] = Math.min(s.dirt[i], k); s.varnish[i] = Math.min(s.varnish[i], k); }); return s; }
+export const grip = load => load < .7 ? 1 : Math.max(.14, 1 - (load - .7) * 2.9);
 
 // Roll a swab. `amt` is roughly how much of a full pass this is; `load` how filthy the cotton already is.
 // Returns what came off, so the cotton can show it: {dirt, varnish, over, upper, lower, warn}.

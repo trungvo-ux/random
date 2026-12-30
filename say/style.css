@@ -1,4 +1,4 @@
-:root { --bg: #FFB3C7; --ink: #C4122F; --acc: #1A3BBF; --floor: #F78BA8; --band: 68px; }
+:root { --bg: #FFB3C7; --ink: #C4122F; --acc: #1A3BBF; --floor: #F78BA8; --band: 96px; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); }
 body { font: 600 17px/1.3 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif; color: var(--ink); -webkit-tap-highlight-color: transparent; }
@@ -12,12 +12,12 @@ canvas.none { cursor: text; } canvas.held { cursor: grabbing; }
 #put { position: absolute; left: 50%; transform: translateX(-50%); }
 #told { position: absolute; left: 24px; top: 20px; max-width: min(38ch, calc(100% - 48px)); font-size: 19px; font-weight: 800; line-height: 1.22; pointer-events: none; text-wrap: balance; }
 #told { -webkit-text-stroke: 7px var(--bg); paint-order: stroke fill; }
-#ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--band); display: flex; align-items: center; gap: 4px; padding: 0 12px; pointer-events: none; }
+#ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--band); display: flex; align-items: flex-end; gap: 4px; padding: 0 12px 4px; pointer-events: none; }
 button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; pointer-events: auto; touch-action: manipulation; transition: transform .12s cubic-bezier(.3, 1.8, .5, 1), background-color .15s; }
 button:hover { background: var(--bg); } button:active { transform: scale(.94); }
 #put { background: var(--acc); color: var(--bg); } #put:active { transform: translateX(-50%) scale(.94); }
 :focus-visible { outline: 4px solid var(--acc); outline-offset: 1px; } #say:focus-visible { outline: none; }
-#credit { margin-left: auto; padding-right: 12px; font-size: 14px; }
-@media (max-width: 640px) { #told { left: 16px; top: 14px; font-size: 17px; max-width: calc(100% - 32px); } #ground { justify-content: space-between; padding: 0 4px; } #credit { display: none; } button { padding: 0 10px; } }
-@media (max-height: 420px) { :root { --band: 48px; } }
+#credit { margin-left: auto; padding: 0 12px 13px 0; font-size: 14px; }
+@media (max-width: 640px) { #told { left: 16px; top: 14px; font-size: 17px; max-width: calc(100% - 32px); } #ground { justify-content: space-between; padding: 0 4px 4px; } #credit { display: none; } button { padding: 0 10px; } }
+@media (max-height: 420px) { :root { --band: 58px; } }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }

@@ -10,6 +10,8 @@ const HOUSES = [
   ['Ease Peaks', 'LU355Rdopd8DhAP5KDJAjx', 'Your easing curve, with skiers on it.', 'ease-peaks', '#c9df86', '#3d1030', '#e2285a', '#fffdf4', '#ffd832', 170, 26, 'slope', 20, 62, 'peak'],
   ['Storm in a Teacup', 'KZuaopbFjdkXfRUA9ugMfT', 'Stir until there is weather.', 'teacup', '#ff9fd0', '#1d1a2b', '#e9371f', '#0b6650', '#ff9fd0', 120, 5, 'waves', 70, 6, 'round'],
   ['Click Foundry', '8wZqL1jQUAAkgGRzYsvcL8', 'Cast a click out of brass, ice or toast.', 'click-foundry', '#137c5b', '#fff', '#ff9fb2', '#0a4733', '#137c5b', 620, 30, 'button', 16, 40, 'flat'],
+  ['Pentimento', '9M2c6Kd3YrRDcocjkgPAyr', 'Clean a filthy painting. There is another under it.', 'pentimento', '#0d5c47', '#ffd3e0', '#e63c28', '#f4b531', '#f79ab8', 95, 12, 'port', 0, 56, 'steps'],
+  ['Say What You Mean', 'JPfaMi7bA5RN3FXUr6KhiG', 'Type a word. It behaves like one.', 'say', '#ffb0c4', '#c4122c', '#1a38c0', '#c4122c', '#ffb0c4', 210, 7, 'bar', 80, 24, 'peak'],
   ['Cascade', 'Q2jW3BysZNN742qRtkq5gK', 'Pinball. The ball is a div.', 'cascade', '#a83a1a', '#fff2cf', '#2f7f88', '#efb021', '#fff2cf', 260, 8, 'targets', 100, 18, 'crown'],
 ];
 const ROOFS = { peak: 'polygon(0 100%, 50% 0, 100% 100%)', flat: 'polygon(0 60%, 100% 60%, 100% 100%, 0 100%)', crown: 'polygon(0 100%, 0 45%, 10% 45%, 10% 100%, 22% 100%, 22% 10%, 78% 10%, 78% 100%, 90% 100%, 90% 45%, 100% 45%, 100% 100%)', steps: 'polygon(0 100%, 0 70%, 18% 70%, 18% 38%, 36% 38%, 36% 4%, 64% 4%, 64% 38%, 82% 38%, 82% 70%, 100% 70%, 100% 100%)', round: 'ellipse(50% 100% at 50% 100%)' };

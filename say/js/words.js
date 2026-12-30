@@ -217,5 +217,5 @@ export function ambient(W) {
   W.gdir = has('gravity') ? W.wantG || 1 : 1; if (W.moon > 0) W.moon--; W.gs = W.moon > 0 ? .17 : 1;
   if (!has('water') && !(has('rain'))) W.waterTo = W.waterTo > 40 ? 0 : max(0, W.waterTo - .02);
   if (W.swell) { W.swell.a *= .995; if (W.swell.x > W.w + 100) W.swell = null; }
-  for (const w of W.words) { if (w.mode === 'rigid' && !w.p.turn && !W.held(w).length && !['spin', 'roll', 'boomerang', 'rocket', 'clock', 'upsidedown', 'gravity', 'bored', 'broom', 'coin', 'stop'].includes(w.key) && !w.defs.includes(contrary)) W.upright(w, w.speed < 160 ? 20 : 6); if (w.blush && w.t > w.blush) { w.tint = null; w.blush = 0; } if (w.s.scared > 0 && !['cat', 'nervous'].includes(w.key)) { w.s.scared -= 1 / 60; for (const l of w.letters) { l.pose.x += W.rand(-.03, .03); } } }
+  for (const w of W.words) { if (w.mode === 'rigid' && !w.p.turn && !W.held(w).length && !['spin', 'roll', 'boomerang', 'rocket', 'clock', 'upsidedown', 'gravity', 'bored', 'broom', 'coin', 'stop'].includes(w.key) && !w.defs.includes(contrary)) W.upright(w, w.speed < 160 ? W.w < 640 ? 60 : 20 : 6); if (w.blush && w.t > w.blush) { w.tint = null; w.blush = 0; } if (w.s.scared > 0 && !['cat', 'nervous'].includes(w.key)) { w.s.scared -= 1 / 60; for (const l of w.letters) { l.pose.x += W.rand(-.03, .03); } } }
 }

@@ -28,8 +28,8 @@ void main(){ vec2 e=vec2(1./${W}.,0.),f=vec2(0.,1./${H}.); a=texture(A,u); b=tex
  col=mix(col,up*(1.-.34*k.g),cU); float fk=texture(fl,u).r; col=mix(col,ov*(1.-.34*fk),cO);
  float hatch=.72+.28*smoothstep(.2,.7,n(vec2(u.x*230.,u.y*26.))); float F=smoothstep(.15,.6,b.a)*(1.-cO); vec3 fc=c.rgb*(.86+.28*n(vec2(u.x*230.,u.y*26.))); col=mix(col,fc,F*hatch*.96);
  vec3 clean=col; float V=clamp(a.g,0.,1.),D=clamp(a.r,0.,1.);
- float pool=.78+.5*k.a+.2*(1.-uH); col*=pow(vec3(.80,.52,.17),vec3(V*1.5*pool)); col=mix(col,vec3(.40,.27,.09)*(.7+.5*k.a),V*.30);
- float soot=smoothstep(0.,.6,D)*(.44+.40*fb(u*vec2(5.,9.))+.1*(1.-uH)); float loose=smoothstep(.66,1.,D); col=mix(col,vec3(.115,.095,.075),clamp(soot,0.,.80)); col=mix(col,vec3(.42,.39,.35)*(.8+.4*n(u*vec2(700.,840.))),loose*(.10+.30*smoothstep(.45,.7,fb(u*vec2(9.,11.)))));
+ float pool=.78+.5*k.a+.2*(1.-uH); col*=pow(vec3(.80,.52,.17),vec3(V*1.5*pool)); col=mix(col,vec3(.46,.31,.10)*(.7+.5*k.a),V*.30);
+ float soot=smoothstep(0.,.6,D)*(.44+.40*fb(u*vec2(5.,9.))+.1*(1.-uH)); float loose=smoothstep(.66,1.,D); col=mix(col,vec3(.115,.095,.075),clamp(soot,0.,.80)*.76); col=mix(col,vec3(.42,.39,.35)*(.8+.4*n(u*vec2(700.,840.))),loose*(.10+.30*smoothstep(.45,.7,fb(u*vec2(9.,11.)))));
  // gel
  float rp=c.a; col=mix(col,mix(col*1.06,vec3(.86,.90,.82),.10+.34*rp*n(u*90.)),cG);
  // light
@@ -44,10 +44,15 @@ void main(){ vec2 e=vec2(1./${W}.,0.),f=vec2(0.,1./${H}.); a=texture(A,u); b=tex
  lit=mix(lit,.8+.2*(1.-exp(-(lit-.8)*3.)),step(.8,lit)); vec3 outc=mix(lit,mix(lit*.09*vec3(.6,.8,1.4),uvc*(.62+.6*t),t),uvm);
  o=vec4(outc+(h(u*991.+time)-.5)*.008,1.); }`.replace('float height(vec2 p)', 'float C_g(vec2 p){return texture(B,p).b;}\nfloat height(vec2 p)');
 
+// The sheet is coarse (300 x 360). Blow it up once per change through a cubic so no edge ever shows a staircase.
+const SM = 2.5, SW = CW * SM, SH = CH * SM, SMOOTH = `#version 300 es
+precision highp float; in vec2 u; out vec4 o; uniform sampler2D t;
+void main(){ vec2 s=vec2(${CW}.,${CH}.),p=u*s-.5,f=fract(p); p-=f; vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,a=(p-.5+w1/g0)/s,b=(p+1.5+w3/g1)/s;
+ o=(texture(t,a)*g0.x+texture(t,vec2(b.x,a.y))*g1.x)*g0.y+(texture(t,vec2(a.x,b.y))*g0.x+texture(t,b)*g1.x)*g1.y; }`;
 export class Renderer {
   constructor(canvas) { this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true }); if (!this.gl) throw new Error('no webgl2'); const gl = this.gl; this.canvas = canvas;
     this.quad = gl.createBuffer(); this.a = new Uint8Array(CW * CH * 4); this.b = new Uint8Array(CW * CH * 4); this.c = new Uint8Array(CW * CH * 4); this.A = tex(gl, CW, CH); this.B = tex(gl, CW, CH); this.C = tex(gl, CW, CH);
-    this.p = prog(gl, Q, MAIN); this.loc = {}; for (const n of ['lc', 'lh', 'uc', 'uh', 'oc', 'oh', 'A', 'B', 'C', 'bk', 'fl', 'lamp', 'torch', 'uvm', 'time']) this.loc[n] = gl.getUniformLocation(this.p, n);
+    this.sp = prog(gl, Q.replace('.5-q.y*.5', '.5+q.y*.5'), SMOOTH); this.st = gl.getUniformLocation(this.sp, 't'); this.soft = [0, 1, 2].map(() => { const t = tex(gl, SW, SH), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.p = prog(gl, Q, MAIN); this.loc = {}; for (const n of ['lc', 'lh', 'uc', 'uh', 'oc', 'oh', 'A', 'B', 'C', 'bk', 'fl', 'lamp', 'torch', 'uvm', 'time']) this.loc[n] = gl.getUniformLocation(this.p, n);
     this.bk = tex(gl, W, H); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.bk, 0); gl.viewport(0, 0, W, H); gl.useProgram(prog(gl, Q.replace('.5-q.y*.5', '.5+q.y*.5'), BAKE)); this.bind(); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); }
   bind() { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); }
   load(set, over) { const gl = this.gl; if (this.set) for (const k of ['lower', 'upper', 'over']) { gl.deleteTexture(this.set[k].color); gl.deleteTexture(this.set[k].height); } this.set = set; if (this.fl) gl.deleteTexture(this.fl);
@@ -56,7 +61,8 @@ export class Renderer {
     this.fl = tex(gl, w, h, d); }
   // pig: [[r,g,b]...] per hue
   sync(s, pig) { const gl = this.gl, { a, b, c } = this, n = CW * CH, q = v => v * 255 + .5 | 0; for (let i = 0, j = 0; i < n; i++, j += 4) { a[j] = q(s.dirt[i]); a[j + 1] = q(s.varnish[i]); a[j + 2] = q(s.over[i]); a[j + 3] = q(s.upper[i]); b[j] = q(s.inter[i]); b[j + 1] = q(s.lower[i]); b[j + 2] = q(s.gel[i]); b[j + 3] = q(s.fill[i]); const p = pig[s.hue[i]]; c[j] = p[0]; c[j + 1] = p[1]; c[j + 2] = p[2]; c[j + 3] = q(s.ripe[i]); }
-    for (const [t, d] of [[this.A, a], [this.B, b], [this.C, c]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, d); } }
-  draw(v) { const gl = this.gl, s = this.set; if (!s) return; gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.useProgram(this.p); this.bind(); [['lc', s.lower.color], ['lh', s.lower.height], ['uc', s.upper.color], ['uh', s.upper.height], ['oc', s.over.color], ['oh', s.over.height], ['A', this.A], ['B', this.B], ['C', this.C], ['bk', this.bk], ['fl', this.fl]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.loc[n], i); }); gl.activeTexture(gl.TEXTURE0);
+    for (const [t, d] of [[this.A, a], [this.B, b], [this.C, c]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, d); }
+    gl.useProgram(this.sp); this.bind(); gl.viewport(0, 0, SW, SH); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.st, 0); [this.A, this.B, this.C].forEach((t, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, this.soft[i].f); gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  draw(v) { const gl = this.gl, s = this.set; if (!s) return; gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.useProgram(this.p); this.bind(); [['lc', s.lower.color], ['lh', s.lower.height], ['uc', s.upper.color], ['uh', s.upper.height], ['oc', s.over.color], ['oh', s.over.height], ['A', this.soft[0].t], ['B', this.soft[1].t], ['C', this.soft[2].t], ['bk', this.bk], ['fl', this.fl]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(this.loc[n], i); }); gl.activeTexture(gl.TEXTURE0);
     gl.uniform3f(this.loc.lamp, ...v.lamp); gl.uniform3f(this.loc.torch, ...v.torch); gl.uniform1f(this.loc.uvm, v.uv); gl.uniform1f(this.loc.time, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
 }

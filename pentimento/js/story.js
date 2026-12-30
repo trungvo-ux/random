@@ -1,6 +1,7 @@
 // Words. The log is written by what came off; the label by what you left on. Pure.
 export const CANVASES = {
   goose: {
+    peek: [770, 215, 82, 58],
     was: 'A goose, probably', lot: 'Lot 212. Brown landscape with bird.',
     regions: { moon: [715, 215, 70, 70], head: [560, 330, 60, 55], sky: [330, 150, 170, 90], arc: [440, 250, 60, 80], bush: [125, 880, 60, 120], barge: [190, 440, 110, 100], ribbon: [592, 590, 92, 66], grass: [775, 1125, 180, 58],
       face: [560, 400, 85, 100], baby: [374, 686, 58, 56], arms: [520, 800, 110, 70], watch: [128, 780, 60, 150], sock: [745, 1140, 90, 44], page: [915, 770, 70, 34], note: [180, 1150, 130, 34], lamp: [715, 218, 60, 54], window: [180, 380, 100, 160] },
@@ -39,6 +40,7 @@ export const CANVASES = {
     },
   },
   lemons: {
+    peek: [300, 950, 82, 58],
     was: 'Still life, council property', lot: 'From the Council Chamber. Fruit, brown.',
     regions: { jug: [175, 230, 70, 130], cloth: [450, 330, 200, 50], first: [250, 960, 60, 50], some: [470, 860, 230, 130], dish: [146, 712, 110, 40], hem: [400, 1150, 330, 40], pear: [872, 262, 80, 76], napkin: [832, 645, 90, 74], plaque: [459, 1046, 208, 38],
       swim: [250, 950, 74, 62], crowd: [470, 820, 250, 190], boat: [146, 700, 120, 54], vicar: [860, 880, 42, 80], light: [178, 200, 50, 130], far: [872, 262, 60, 50], huts: [400, 1140, 330, 54], shore: [900, 215, 90, 26] },
@@ -80,6 +82,8 @@ export const CANVASES = {
 };
 // Said about the conservator rather than the picture.
 export const COMMON = [
+  ['under', s => !s.uv && s.t.cleaned > .3, 'Ridges in the paint that belong to no goose, lemon or cloud. Something is under this. The UV torch would know.'],
+  ['next', s => s.uv && s.t.cleaned > .8 && s.t.lower < .0004, 'Clean. Hang it as it is, or go down a floor: gel on, wait for it to cloud, lift with a swab. The top picture does not come back.'],
   ['warn', s => s.flags?.warn, 'There is colour on the swab, and it is not dirt. Moving on before I regret it.'],
   ['hurt', s => s.flags?.hurt, 'Kept rubbing. The colour on the swab used to be on the painting.'],
   ['cut', s => s.flags?.cut, 'Scalpel slipped. The painting did not deserve that.'],

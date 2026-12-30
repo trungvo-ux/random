@@ -87,7 +87,7 @@ export function makeDraw(ctx) {
     if (any(w, 'tongue') && w.s.tg > 0) { const l = w.s.dir > 0 ? w.mains.at(-1) : w.mains[0], q = Q.get(l), sd = w.s.dir > 0 ? 1 : -1; if (q) { const [x, y] = at(q, sd > 0 ? 1 : 0, .4); ctx.strokeStyle = col('acc'); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sd * cap * .26, y); ctx.lineTo(x + sd * cap * .38, y - 7); ctx.moveTo(x + sd * cap * .26, y); ctx.lineTo(x + sd * cap * .38, y + 7); ctx.stroke(); } }
     const ey = Math.max(...defs.map(d => d.eyes || 0)); if (ey) eyes(w, Q, W, ey);
     if (w.s.bolt > 0) { ctx.strokeStyle = FIRE[1]; for (const [c, lw] of [[PAPER, 15], [FIRE[1], 8]]) { ctx.strokeStyle = c; ctx.lineJoin = 'miter'; ctx.lineWidth = lw * w.s.bolt / .34; ctx.beginPath(); w.s.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); } }
-    ctx.globalAlpha = 1; if (D.sel === w) { ctx.strokeStyle = D.pal.acc === base ? D.pal.ink : D.pal.acc; ctx.lineWidth = 5; ctx.strokeRect(w.bb.x0 - 9, w.bb.y0 - 9, w.wid + 18, w.hgt + 18); }
+    ctx.globalAlpha = 1;
   }
   function part(p, W) {
     if (p.t < 0) return; const u = p.t / p.life, s = p.size, f = 1 - u; ctx.save(); ctx.translate(p.x, p.y);
@@ -123,11 +123,12 @@ export function makeDraw(ctx) {
     for (const j of W.joints) if (j.draw) { const a = W.anchor(j.a, j.au), b = W.anchor(j.b, j.bu); ctx.strokeStyle = P.acc; ctx.lineWidth = 5; ctx.lineCap = 'round'; const L = Math.hypot(a[0] - b[0], a[1] - b[1]), sag = Math.max(0, j.len - L) * .6; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag, b[0], b[1]); ctx.stroke(); ctx.fillStyle = P.acc; dot(a[0], a[1], 8); dot(b[0], b[1], 8); }
     for (const w of ws) if (!w.under && w.p.ghost) word(w, W);
     if (W.water > 1) { ctx.globalAlpha = .62; ctx.fillStyle = P.drop; ctx.beginPath(); ctx.moveTo(-20, W.h + 60); for (let x = -20; x <= vw + 20; x += 14) ctx.lineTo(x, W.surf(x)); ctx.lineTo(vw + 20, W.h + 60); for (let i = W.dents.length - 1; i >= 0; i -= 2) ctx.lineTo(i / (W.dents.length - 1) * vw, W.h + W.dents[i]); ctx.fill(); ctx.globalAlpha = 1; }
-    for (const p of W.parts) part(p, W); if (line) typed(line, W, vw); ctx.restore();
+    for (const p of W.parts) part(p, W); if (D.sel && !D.sel.dead) { const w = D.sel, x = Math.max(4, w.bb.x0 - 9), y = w.bb.y0 - 9, X = Math.min(vw - 4, w.bb.x1 + 9); for (const [c, t] of [[P.bg, 11], [P.acc, 5]]) { ctx.strokeStyle = c; ctx.lineWidth = t; ctx.lineJoin = 'round'; ctx.strokeRect(x, y, X - x, w.hgt + 18); } } if (line) typed(line, W, vw); ctx.restore();
   };
   // The line being typed: same letters, same size they will have when they drop.
   function typed(line, W, vw) {
-    const c = line.colour || D.pal.ink; ctx.fillStyle = c; ctx.lineJoin = 'round'; ctx.strokeStyle = D.pal.bg; ctx.lineWidth = Math.max(8, line.em * .12); const L = line.lay, e = line.em / 1000, x0 = line.x, y0 = line.y;
+    if (line.ghost) { const G = setLine(line.ghost), e = Math.min(line.em, vw * .8 / G.width * 1000) / 1000, x = (vw - G.width * e) / 2; ctx.fillStyle = D.pal.floor; for (const g of G.letters) { const w = g.w * e, h = g.h * e, X = x + g.x * e, Y = line.y + g.y * e; trace({ g: g.g, pose: {}, word: { id: 0 }, i: 0 }, [X - w / 2, Y - h / 2, X + w / 2, Y - h / 2, X + w / 2, Y + h / 2, X - w / 2, Y + h / 2], 0); ctx.fill(); } line.x = x - 10; line.em = e * 1000; }
+    const c = D.pal.ink; ctx.fillStyle = c; ctx.lineJoin = 'round'; ctx.strokeStyle = D.pal.bg; ctx.lineWidth = Math.max(8, line.em * .12); const L = line.lay, e = line.em / 1000, x0 = line.x, y0 = line.y;
     for (const pass of [0, 1]) L.letters.forEach((g, i) => { const a = line.age[i] ?? 1, s = W.reduced ? 1 : 1 + Math.exp(-a * 11) * Math.cos(a * 24) * .3, w = g.w * e * s, h = g.h * e * s, x = x0 + g.x * e, y = y0 + g.y * e; trace({ g: g.g, pose: {}, word: { id: 0 }, i: 0 }, [x - w / 2, y - h / 2, x + w / 2, y - h / 2, x + w / 2, y + h / 2, x - w / 2, y + h / 2], 0); pass ? ctx.fill() : ctx.stroke(); });
     if (line.caret) { ctx.fillStyle = D.pal.acc; const h = CAP * e; ctx.fillRect(x0 + line.caretX * e + (L.letters.length ? 8 : -line.em * .035), y0 - h * 1.06, Math.max(5, line.em * .07), h * 1.12); }
   }

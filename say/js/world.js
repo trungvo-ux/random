@@ -11,7 +11,7 @@ export const PROPS = { dens: 1, fric: .55, bounce: .12, grav: 1, lift: 0, air: .
 export function makeWorld(w = 1280, h = 720, seed = 7) {
   const W = {
     w, h, t: 0, words: [], joints: [], drags: new Map(), parts: [], events: [], gdir: 1, gs: 1, ceil: 58, wind: 0, windY: 0, zoom: 1.4, reduced: false,
-    pointer: { x: -1e4, y: -1e4, on: false, speed: 0 }, dents: new Float32Array(200), water: 0, waterTo: 0, waveAmp: 3, frozen: 0, hush: 0, shake: 0, baseEm: 130,
+    pointer: { x: -1e4, y: -1e4, on: false, speed: 0 }, dents: new Float32Array(200), water: 0, waterTo: 0, waveAmp: 3, frozen: 0, hush: 0, shake: 0, baseEm: 130, pad: 10, sink: 46, room: .24,
     hist: [], rewind: null, contacts: 0,
   };
   let s = seed >>> 0;
@@ -90,7 +90,7 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
   W.near = (w, r) => W.words.filter(o => o !== w && !o.dead && !o.leaving && gapBetween(w, o) < r).sort((a, b) => gapBetween(w, a) - gapBetween(w, b));
   const gapBetween = W.gap = (a, b) => Math.hypot(Math.max(0, a.bb.x0 - b.bb.x1, b.bb.x0 - a.bb.x1), Math.max(0, a.bb.y0 - b.bb.y1, b.bb.y0 - a.bb.y1));
   W.squash = (w, v) => { for (const b of w.bodies) b.sqv += v; };
-  W.dent = (x, d, r = 60) => { const n = W.dents.length, c = W.w / n; for (let i = 0; i < n; i++) { const q = (i * c - x) / (r * 1.12); if (Math.abs(q) < 2) W.dents[i] = Math.min(46, Math.max(W.dents[i], d * Math.exp(-(q ** 8)))); } };
+  W.dent = (x, d, r = 60) => { const n = W.dents.length, c = W.w / n; for (let i = 0; i < n; i++) { const q = (i * c - x) / (r * 1.12); if (Math.abs(q) < 2) W.dents[i] = Math.min(W.sink, Math.max(W.dents[i], d * Math.exp(-(q ** 8)))); } };
   W.floorAt = x => { const f = clamp(x / W.w, 0, .9999) * (W.dents.length - 1), i = f | 0; return W.h + mix(W.dents[i], W.dents[i + 1], f - i); };
   W.surf = x => W.h - W.water + Math.sin(x * .012 + W.t * 2) * W.waveAmp + Math.sin(x * .027 - W.t * 3.1) * W.waveAmp * .5;
 
@@ -140,17 +140,19 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
   const edge = { a0: 0, h0: 0, a1: 0, h1: 0 };
   function feature(p, nx, ny, out) { const n = p.length, j = support(p, nx, ny), k1 = (j + 2) % n, k0 = (j + n - 2) % n, h = p[j] * nx + p[j + 1] * ny, h1 = p[k1] * nx + p[k1 + 1] * ny, h0 = p[k0] * nx + p[k0 + 1] * ny, k = h1 > h0 ? k1 : k0, t = p[j] * -ny + p[j + 1] * nx, t2 = p[k] * -ny + p[k + 1] * nx, hk = Math.max(h0, h1); if (t < t2) { out.a0 = t; out.h0 = h; out.a1 = t2; out.h1 = hk; } else { out.a0 = t2; out.h0 = hk; out.a1 = t; out.h1 = h; } }
   const FA = { ...edge }, FB = { ...edge };
-  function axes(p, q, dx, dy, best) { // least overlap over p's edge normals; best.nx points away from p
+  // Words like a little room at the sides, or BRICK beside IRON reads as BRICKIRON. Stacked words may touch: the gap only counts along the line of the text.
+  const reserve = (a, b) => a.word === b.word || a.word.mode === 'loose' || b.word.mode === 'loose' || ((a.word.p.mag || b.word.p.mag) && (a.word.p.iron || a.word.p.mag) && (b.word.p.iron || b.word.p.mag)) || a.word.p.stick || b.word.p.stick ? 0 : Math.max(10, CAPH * .27 * Math.min(z(a.word), z(b.word)));
+  function axes(p, q, dx, dy, best, side) { // least overlap over p's edge normals; best.nx points away from p
     const n = p.length; for (let i = 0; i < n; i += 2) {
       const j = (i + 2) % n, ex = p[j] - p[i], ey = p[j + 1] - p[i + 1], L = Math.hypot(ex, ey) || 1, nx = ey / L, ny = -ex / L; let sx = nx, sy = ny; const mid = (p[i] - dx) * nx + (p[i + 1] - dy) * ny; if (mid < 0) { sx = -nx; sy = -ny; }
-      let m = 1e9; for (let k = 0; k < q.length; k += 2) { const v = (q[k] - p[i]) * sx + (q[k + 1] - p[i + 1]) * sy; if (v < m) m = v; } const d = -m; if (d < best.d) { best.d = d; best.nx = sx; best.ny = sy; } if (d <= 0) return false;
+      let m = 1e9; for (let k = 0; k < q.length; k += 2) { const v = (q[k] - p[i]) * sx + (q[k + 1] - p[i + 1]) * sy; if (v < m) m = v; } const d = side(sx, sy) - m; if (d < best.d) { best.d = d; best.nx = sx; best.ny = sy; } if (d <= 0) return false;
     } return true;
   }
   function pair(a, b) {
-    if (a.x1 < b.x0 || b.x1 < a.x0 || a.y1 < b.y0 || b.y1 < a.y0) return; const A = a.body, B = b.body; if (A.asleep && B.asleep) return;
-    const m1 = { d: 1e9, nx: 0, ny: 0 }; if (!axes(a.pts, b.pts, a.x, a.y, m1)) return; const m2 = { d: 1e9, nx: 0, ny: 0 }; if (!axes(b.pts, a.pts, b.x, b.y, m2)) return;
+    const gap = reserve(a, b); if (a.x1 + gap < b.x0 || b.x1 + gap < a.x0 || a.y1 + gap < b.y0 || b.y1 + gap < a.y0) return; const ca = Math.cos(a.body.a), sa = Math.sin(a.body.a), cb = Math.cos(b.body.a), sb = Math.sin(b.body.a), side = (x, y) => { const q = (Math.abs(x * ca + y * sa) + Math.abs(x * cb + y * sb)) / 2; return q > .5 ? gap * q : gap * q * q * 2; }; const A = a.body, B = b.body; if (A.asleep && B.asleep) return;
+    const m1 = { d: 1e9, nx: 0, ny: 0 }; if (!axes(a.pts, b.pts, a.x, a.y, m1, side)) return; const m2 = { d: 1e9, nx: 0, ny: 0 }; if (!axes(b.pts, a.pts, b.x, b.y, m2, side)) return;
     let nx = m1.nx, ny = m1.ny, d = m1.d; if (m2.d < m1.d - .2) { nx = -m2.nx; ny = -m2.ny; d = m2.d; }
-    if (d > 9 && A.ls.length + B.ls.length > 2) { // deep inside a word: leave through its top or bottom, not between its letters
+    if (d > 9 + gap && A.ls.length + B.ls.length > 2) { // deep inside a word: leave through its top or bottom, not between its letters
       const C = A.ls.length >= B.ls.length ? A : B; let ux = -Math.sin(C.a), uy = Math.cos(C.a), q = (B.x - A.x) * ux + (B.y - A.y) * uy; if (Math.abs(q) < 3) q = A.y < B.y ? 1 : -1; if (q < 0) { ux = -ux; uy = -uy; }
       const i = support(a.pts, ux, uy), j = support(b.pts, -ux, -uy), e = (a.pts[i] - b.pts[j]) * ux + (a.pts[i + 1] - b.pts[j + 1]) * uy; if (e > 0 && e < d * 3.2) { nx = ux; ny = uy; d = e; }
     }
@@ -160,7 +162,7 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
     a.word.touch.add(b); b.word.touch.add(a);
     const put = (t, dd) => { const h = (hA(t) + hB(t)) / 2; solveContact(A, B, nx * h - ny * t, ny * h + nx * t, nx, ny, dd, a, b); };
     if (hi - lo < 2) { const t = clamp((lo + hi) / 2, Math.max(FA.a0, b0 - 50), FA.a1); put(t, d); }
-    else { const d0 = hA(lo) - hB(lo), d1 = hA(hi) - hB(hi); if (d0 > 0) put(lo, Math.min(d0, d + 1)); if (d1 > 0) put(hi, Math.min(d1, d + 1)); }
+    else { const s = side(nx, ny), d0 = hA(lo) - hB(lo) + s, d1 = hA(hi) - hB(hi) + s; if (d0 > 0) put(lo, Math.min(d0, d + 1)); if (d1 > 0) put(hi, Math.min(d1, d + 1)); }
   }
   const wakeIf = (s, o) => { if (Math.hypot(o.vx, o.vy) + Math.abs(o.w) * 40 > 34) wake(s); };
   function anchor(l, u, out) { const k = z(l.word) * 1, c = Math.cos(l.a), s = Math.sin(l.a); out[0] = l.x + (u[0] * c - u[1] * s) * k * l.s; out[1] = l.y + (u[0] * s + u[1] * c) * k * l.s; }
@@ -181,9 +183,9 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
     for (const d of W.drags.values()) { const l = d.l, b = l.body; wake(b); fresh(l); anchor(l, d.u, p1); d.f = pull(b, null, p1[0], p1[1], d.x, d.y, 0, 2e-7, 2.7e6 * (d.grip ?? 1), false); }
   }
   const pairs = [];
-  function broad() { pairs.length = 0; const ws = W.words; for (let i = 0; i < ws.length; i++) { const a = ws[i]; if (a.mode !== 'rigid' && a.mode !== 'chain') inner(a, a); if (a.p.ghost) continue; for (let j = i + 1; j < ws.length; j++) { const b = ws[j]; if (b.p.ghost) continue; const m = 12 + (a.speed + b.speed) * STEP; if (a.bb.x1 + m < b.bb.x0 || b.bb.x1 + m < a.bb.x0 || a.bb.y1 + m < b.bb.y0 || b.bb.y1 + m < a.bb.y0) continue; inner(a, b); } } }
-  function inner(a, b) { const A = a.letters, B = b.letters, m = 10 + (a.speed + b.speed) * STEP; for (let i = 0; i < A.length; i++) { const p = A[i]; if (p.gone) continue; for (let j = a === b ? i + 1 : 0; j < B.length; j++) { const q = B[j]; if (q.gone || p.body === q.body) continue; if (p.x1 + m < q.x0 || q.x1 + m < p.x0 || p.y1 + m < q.y0 || q.y1 + m < p.y0) continue; pairs.push(p, q); } } }
-  function bounds(w) { if (w.leaving) return; for (const b of w.bodies) { if (b.asleep) continue; for (const l of b.ls) { const p = l.pts; for (let i = 0; i < p.length; i += 2) { const x = p[i], y = p[i + 1], f = W.floorAt(x); if (y > f) { solveContact(b, null, x, y, 0, 1, y - f, l); if (W.gdir > 0) w.ground = 3; } else if (y < W.ceil && w.t > .7 && !w.sky) { solveContact(b, null, x, y, 0, -1, W.ceil - y, l); if (W.gdir < 0) w.ground = 3; } if (x < 0) solveContact(b, null, x, y, -1, 0, -x, l); else if (x > W.w) solveContact(b, null, x, y, 1, 0, x - W.w, l); } } } }
+  function broad() { pairs.length = 0; const ws = W.words; for (let i = 0; i < ws.length; i++) { const a = ws[i]; if (a.mode !== 'rigid' && a.mode !== 'chain') inner(a, a); if (a.p.ghost) continue; for (let j = i + 1; j < ws.length; j++) { const b = ws[j]; if (b.p.ghost) continue; const m = 30 + (a.speed + b.speed) * STEP; if (a.bb.x1 + m < b.bb.x0 || b.bb.x1 + m < a.bb.x0 || a.bb.y1 + m < b.bb.y0 || b.bb.y1 + m < a.bb.y0) continue; inner(a, b); } } }
+  function inner(a, b) { const A = a.letters, B = b.letters, m = 28 + (a.speed + b.speed) * STEP; for (let i = 0; i < A.length; i++) { const p = A[i]; if (p.gone) continue; for (let j = a === b ? i + 1 : 0; j < B.length; j++) { const q = B[j]; if (q.gone || p.body === q.body) continue; if (p.x1 + m < q.x0 || q.x1 + m < p.x0 || p.y1 + m < q.y0 || q.y1 + m < p.y0) continue; pairs.push(p, q); } } }
+  function bounds(w) { if (w.leaving) return; const P = W.pad + (w.key === 'bird' ? CAPH * .25 * z(w) : 0); /* beaks count */ for (const b of w.bodies) { if (b.asleep) continue; for (const l of b.ls) { const p = l.pts; for (let i = 0; i < p.length; i += 2) { const x = p[i], y = p[i + 1], f = W.floorAt(x); if (y > f) { solveContact(b, null, x, y, 0, 1, y - f, l); if (W.gdir > 0) w.ground = 3; } else if (y < W.ceil && w.t > .7 && !w.sky) { solveContact(b, null, x, y, 0, -1, W.ceil - y, l); if (W.gdir < 0) w.ground = 3; } if (x < P) solveContact(b, null, x, y, -1, 0, P - x, l); else if (x > W.w - P) solveContact(b, null, x, y, 1, 0, x - W.w + P, l); } } } }
 
   function substep() {
     const all = W.words;
@@ -224,7 +226,7 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
     broad(); hits.clear(); if (!W.frozen) for (let i = 0; i < SUB; i++) substep();
     for (const w of W.words) { for (const b of w.bodies) { if (!(Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.a))) { b.x = W.w / 2; b.y = W.h / 3; b.a = b.vx = b.vy = b.w = 0; W.nan = (W.nan || 0) + 1; } if (!w.leaving) { b.x = clamp(b.x, -40, W.w + 40); b.y = clamp(b.y, w.sky ? -4000 : -300, W.h + 80); }
       const mv = Math.hypot(b.vx, b.vy) + Math.abs(b.w) * 40; b.still = mv < 11 ? b.still + STEP : 0; if (b.still > .5 && w.p.lift === 0 && !w.busy && !W.frozen) { b.asleep = true; }
-      b.sqv += (-b.sq * 420 - b.sqv * 15) * STEP; b.sq = clamp(b.sq + b.sqv * STEP, -.24, .3); if (Math.abs(b.sq) < 1e-4 && Math.abs(b.sqv) < 1e-3) b.sq = b.sqv = 0; } refresh(w); if (!w.leaving && w.wid < W.w) { const out = w.bb.x0 < -3 ? -w.bb.x0 : w.bb.x1 > W.w + 3 ? W.w - w.bb.x1 : 0; if (out) { for (const b of w.bodies) { b.x += out * .3; wake(b); } refresh(w); } } if (w.leaving && (w.bb.x0 > W.w + 60 || w.bb.x1 < -60 || w.bb.y1 < -700 || w.bb.y0 > W.h + 300)) { w.why = 'left'; W.remove(w); } }
+      b.sqv += (-b.sq * 420 - b.sqv * 15) * STEP; b.sq = clamp(b.sq + b.sqv * STEP, -.24, .3); if (Math.abs(b.sq) < 1e-4 && Math.abs(b.sqv) < 1e-3) b.sq = b.sqv = 0; } refresh(w); if (!w.leaving && w.wid < W.w - 2 * W.pad) { const out = w.bb.x0 < W.pad - 3 ? W.pad - w.bb.x0 : w.bb.x1 > W.w - W.pad + 3 ? W.w - W.pad - w.bb.x1 : 0; if (out) { for (const b of w.bodies) { b.x += out * .3; wake(b); } refresh(w); } } if (w.leaving && (w.bb.x0 > W.w + 60 || w.bb.x1 < -60 || w.bb.y1 < -700 || w.bb.y0 > W.h + 300)) { w.why = 'left'; W.remove(w); } }
     for (const h of hits.values()) hit(h);
     W.touched = null; parts(); if (W.words.length && W.words.some(w => w.bodies.some(b => !b.asleep))) record();
   };
@@ -252,7 +254,7 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
     for (const f of fires) { const R = f.word.p.hot ? 105 : 62, up = f.y - 26; for (const w of W.words) { if (w === f.word && w.p.hot) continue; if (w.bb.x0 - R > f.x || w.bb.x1 + R < f.x || w.bb.y0 - R > f.y || w.bb.y1 + R < f.y) continue; for (const l of w.letters) { if (l.gone || l === f) continue; const dx = Math.max(0, l.x0 - f.x, f.x - l.x1), dy = Math.max(0, l.y0 - up, up - l.y1), d = Math.hypot(dx, dy); if (d < R) l.T = Math.min(1.8, l.T + (1 - d / R) * STEP * 1.5 * (l.wet > .2 ? .4 : 1)); } } }
     for (const w of W.words) { // things that touch share heat and damp
       for (const o of w.touchPrev || []) if (!o.gone && !o.word.dead && !w.dead) { const l = closest(w, o); if (!l) continue; const dT = (o.T - l.T) * STEP * 2.2 * Math.max(w.p.conduct, o.word.p.conduct); if (!w.p.hot) l.T += dT; if (o.wet > l.wet + .1 && !w.p.moist) l.wet += STEP * .5; if (w.p.stick && !w.p.wetOff && w !== o.word) stickTo(w, l, o); } }
-    for (const m of mags) for (const w of W.words) { if (w === m || !(w.p.iron || w.p.mag)) continue; const dx = m.x - w.x, dy = m.y - w.y, d = Math.max(50, W.gap(m, w) + 50), L = Math.hypot(dx, dy) || 1; if (d > 620) continue; const pol = w.p.mag && m.p.mag ? (Math.cos(m.a) * dx + Math.sin(m.a) * dy) * (Math.cos(w.a) * dx + Math.sin(w.a) * dy) >= 0 ? 1 : -1 : 1, f = pol * 5.2e6 * m.p.mag * (w.p.iron || .8) / (d * d + 6000), ma = Math.min(f * 16, W.mass(w) * 6500), mm = Math.min(Math.abs(ma), W.mass(m) * 5000) * Math.sign(ma || 1); W.force(w, dx / L * ma, dy / L * ma); W.force(m, -dx / L * mm, -dy / L * mm); }
+    for (const m of mags) for (const w of W.words) { if (w === m || !(w.p.iron || w.p.mag)) continue; const dx = m.x - w.x, dy = m.y - w.y, d = Math.max(50, W.gap(m, w) + 50), L = Math.hypot(dx, dy) || 1; if (d > 620) continue; const pol = w.p.mag && m.p.mag ? (Math.cos(m.a) * dx + Math.sin(m.a) * dy) * (Math.cos(w.a) * dx + Math.sin(w.a) * dy) >= 0 ? 1 : -1 : 1, f = pol * 5.2e6 * m.p.mag * (w.p.iron || .8) / (d * d + 6000), ma = pol > 0 ? Math.max(Math.min(f * 16, W.mass(w) * 6500), W.mass(w) * 1900) : Math.min(f * 16, W.mass(w) * 6500), mm = Math.min(Math.abs(ma), W.mass(m) * 5000) * Math.sign(ma || 1); W.force(w, dx / L * ma, dy / L * ma); W.force(m, -dx / L * mm, -dy / L * mm); }
   }
   W.touchers = w => (w.touchPrev || []).filter(l => !l.gone && !l.word.dead);
   function closest(w, o) { let b = null, d = 1e9; for (const l of w.letters) { if (l.gone) continue; const q = Math.hypot(Math.max(0, l.x0 - o.x1, o.x0 - l.x1), Math.max(0, l.y0 - o.y1, o.y0 - l.y1)) + Math.hypot(l.x - o.x, l.y - o.y) * .1; if (q < d) { d = q; b = l; } } return b; }
@@ -266,7 +268,7 @@ export function makeWorld(w = 1280, h = 720, seed = 7) {
     if (p.x < -40 || p.x > W.w + 40) continue; W.parts[n++] = p; } W.parts.length = n; }
 
   W.settle = () => { for (let i = 0; i < 200; i++) crowd(); for (const w of W.words) refresh(w); };
-  function crowd() { let a = 0; for (const w of W.words) if (!w.leaving) a += w.layW * CAPH * w.em * w.em / 1e6; const want = clamp(Math.sqrt(W.w * W.h * .24 / Math.max(1, a)), .4, 1.4); if (Math.abs(want - W.zoom) > .004) { const o = W.zoom; W.zoom += (want - W.zoom) * .05; for (const w of W.words) for (const b of w.bodies) { mass(b); wake(b); } if (W.zoom > o) return; } }
+  function crowd() { let a = 0; for (const w of W.words) if (!w.leaving) a += w.layW * CAPH * w.em * w.em / 1e6; const want = clamp(Math.sqrt(W.w * W.h * W.room / Math.max(1, a)), .4, 1.4); if (Math.abs(want - W.zoom) > .004) { const o = W.zoom; W.zoom += (want - W.zoom) * .05; for (const w of W.words) for (const b of w.bodies) { mass(b); wake(b); } if (W.zoom > o) return; } }
 
   /* ---------- history, for UNDO ---------- */
   let tick = 0;

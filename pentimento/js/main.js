@@ -1,5 +1,5 @@
 import { paint } from './painter.js';
-import { CW, CH, SIDE_CAPACITY, WARN, sheet, addOver, swab, soil, dust, gel, tick, scalpel, retouch } from './chem.js';
+import { CW, CH, SIDE_CAPACITY, WARN, sheet, addOver, swab, soil, dust, gel, tick, scalpel, retouch, testWindow } from './chem.js';
 import { mask, track, totals } from './regions.js';
 import { CANVASES, COMMON, advance, label } from './story.js';
 import { pack, unpack } from './save.js';
@@ -15,8 +15,9 @@ const newSide = () => ({ load: 0, dirt: 0, varnish: 0, paint: 0, tint: [120, 120
 let R, S, id = 'goose', meta, masks, overCells, thumbs, pigs, tool = 'swab', pig = 0, sides = [0, 0, 0, 0].map(newSide), face = 0, roll = 0;
 let dirty = true, sheetDirty = true, changed = false, uv = 0, lamp = [.2, -.1, .85], lampTo = [...lamp], pw = 500, box, hung = false, busy = false, seenEnds = {};
 const cur = { x: .5, y: .5, on: false, down: false, press: 0, tilt: 0, vx: 0, lx: .5, ly: .5, touch: false, key: false }, keys = new Set(), bits = [];
-let speed = 0, warnAt = 0, note = '', noteAt = 0, dusting = 0, wrong = 0;
+let speed = 0, warnAt = 0, note = '', noteAt = 0, dusting = 0, wrong = 0, eager = 1, ghost = 0;
 
+const rubbed = () => { if (!ghost) return; ghost = 0; note = ''; handUI(); };
 const small = c => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.canvas.width = 100; x.canvas.height = 120; x.drawImage(c, 0, 0, 100, 120); return x.getImageData(0, 0, 100, 120).data; };
 const pick = (d, u, v) => { const i = (clamp(v * 120 | 0, 0, 119) * 100 + clamp(u * 100 | 0, 0, 99)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
 const breathe = () => new Promise(r => setTimeout(r, 16));
@@ -27,17 +28,19 @@ async function open(which) {
   for (const [k, f] of [['lower', () => A.lower()], ['upper', () => A.upper()], ['over', () => A.upper(true)]]) { const g = f(); th[k] = small(g.c); set[k] = paint(R.gl, g); await breathe(); }
   thumbs = th; R.load(set, A.OVER); pigs = CANVASES[id].pigments.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
   const s = store.get(id); fresh(); if (s?.sheet && unpack(s.sheet, S)) { meta = { ...meta, ...s.meta, flags: { ...s.meta?.flags } }; if (!Array.isArray(meta.log)) meta.log = []; }
-  $('#lot').textContent = CANVASES[id].lot; $('#swap').textContent = 'The other canvas'; lines(true); look(); sheetDirty = dirty = true; busy = false; draw(); body.classList.add('ready'); store.set('last', id);
+  $('#lot').textContent = CANVASES[id].lot; $('#swap').textContent = 'The other canvas'; lines(true); look(); sheetDirty = dirty = true; busy = false; if (!meta.log.includes('v1')) ghost = .01; draw(); body.classList.add('ready'); store.set('last', id);
 }
-function fresh() { S = addOver(sheet(), ART[id].OVER); overCells = S.over.reduce((a, b) => a + b, 0); masks = {}; for (const [k, [x, y, rx, ry]] of Object.entries(CANVASES[id].regions)) masks[k] = mask(S, { x, y, rx, ry }); meta = { log: [], flags: {}, uv: false, fills: 0, wrongs: 0 }; sides = sides.map(newSide); face = 0; }
+function fresh() { S = testWindow(addOver(sheet(), ART[id].OVER), CANVASES[id].peek); overCells = S.over.reduce((a, b) => a + b, 0); masks = {}; for (const [k, [x, y, rx, ry]] of Object.entries(CANVASES[id].regions)) masks[k] = mask(S, { x, y, rx, ry }); meta = { log: [], flags: {}, uv: false, fills: 0, wrongs: 0 }; sides = sides.map(newSide); face = 0; }
 function save() { store.set(id, { sheet: pack(S), meta }); changed = false; }
 
 // The log. It only knows what has come off.
 let known = {};
 function look() {
-  const t = totals(S, overCells), r = track(S, masks); known = { t, r };
+  const t = totals(S, overCells), r = track(S, masks); known = { t, r }; eager = 1 + 1.3 * clamp(1 - (t.cleaned - .012) / .07, 0, 1); nudge();
   for (const e of advance(id, { t, r, log: meta.log, uv: meta.uv, flags: meta.flags, dusting })) { meta.log.push(e.k); known.said = e; queue.push(e); }
 }
+// The tray points at the next useful thing, once, and stops when you have tried it.
+function nudge() { const n = known.t.cleaned > .3 && !meta.uv ? 'uv' : meta.log.includes('next') && known.t.lower < .0004 && !meta.flags.gelled ? 'gel' : ''; for (const b of $('#tools').children) b.classList.toggle('hey', b.dataset.id === n); }
 const queue = []; let qAt = 0;
 function lines(all) { const ol = $('#lines'); if (all) { ol.replaceChildren(); queue.length = 0; for (const l of written()) ol.append(li(l)); ol.scrollTop = 1e6; } }
 const written = () => { const m = new Map([...CANVASES[id].log, ...COMMON].map(l => [l[0], l[2]])); return meta.log.filter(k => m.has(k)).map(k => m.get(k)); };
@@ -52,6 +55,7 @@ function tray() {
 }
 function use(t, quiet) { tool = t; note = ''; for (const b of $('#tools').children) { const on = b.dataset.id === t; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; } body.classList.toggle('uv', t === 'uv'); snd.hum(t === 'uv'); if (!quiet) { snd.start(); snd.pick(); } if (t === 'uv' && !meta?.uv && meta) { meta.uv = true; soon(); } if (t !== 'lamp') lampTo = [.2, -.1, .85]; handUI(); dirty = true; }
 function handUI() {
+  if (ghost && tool === 'swab') { hand.innerHTML = '<p></p>'; hand.firstChild.textContent = 'Rub it.'; hand.firstChild.className = 'rub'; return; }
   if (note) { hand.innerHTML = '<p></p>'; hand.firstChild.textContent = note; return; }
   if (tool === 'swab') { hand.innerHTML = '<button id="turn" type="button"><canvas width="184" height="92"></canvas><span></span></button>'; $('#turn').onclick = turn; swabUI(); }
   else if (tool === 'fill') { hand.innerHTML = ''; hand.setAttribute('role', 'radiogroup'); hand.setAttribute('aria-label', 'Pigment'); CANVASES[id].pigments.forEach((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pig'; b.style.background = c; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === pig); b.setAttribute('aria-label', CANVASES[id].pigmentNames[i]); b.onclick = () => { pig = i; snd.pick(); for (const o of hand.children) o.setAttribute('aria-checked', o === b); }; hand.append(b); }); }
@@ -65,12 +69,12 @@ const px = (u, v) => ({ x: box.left + u * box.width, y: box.top + v * box.height
 function layout() { const r = stage.getBoundingClientRect(), m = innerWidth <= 860; const pad = hung ? (m ? 46 : 110) : m ? 18 : 34; pw = Math.floor(Math.min(r.width - (m ? (hung ? 52 : 24) : 70), (r.height - pad) * 5 / 6)); body.style.setProperty('--pw', pw + 'px'); const d = Math.min(devicePixelRatio || 1, 2), w = Math.min(1000, Math.round(pw * d)); if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * 1.2); } const D = Math.min(devicePixelRatio || 1, 2); ov.width = innerWidth * D; ov.height = innerHeight * D; ox.setTransform(D, 0, 0, D, 0, 0); box = cv.getBoundingClientRect(); dirty = true; }
 const radius = () => ({ swab: 19, dust: 27, gel: 19, fill: 6, scalpel: 2, uv: 0, lamp: 0 }[tool]) * (pw < 450 ? 1.25 : 1);
 function aim(e) { box = cv.getBoundingClientRect(); const up = e.pointerType === 'touch' && !hung && tool !== 'lamp' ? 34 : 0; const u = (e.clientX - box.left) / box.width, v = (e.clientY - up - box.top) / box.height; cur.x = clamp(u, -.04, 1.04); cur.y = clamp(v, -.04, 1.04); cur.touch = e.pointerType === 'touch'; cur.on = true; cur.key = false; }
-cv.addEventListener('pointerdown', e => { if (hung || busy) return; snd.start(); if (e.button === 2) return; e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } aim(e); cur.lx = cur.x; cur.ly = cur.y; cur.down = true; body.classList.remove('openlog'); });
-addEventListener('pointermove', e => { if (hung || (!cur.down && e.pointerType === 'touch')) return; if (!cur.down && e.target !== cv) { cur.on = false; dirty = true; return; } if (box) aim(e); });
+cv.addEventListener('pointerdown', e => { if (hung || busy) return; snd.start(); if (e.button === 2) return; e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } aim(e); cur.lx = cur.x; cur.ly = cur.y; cur.down = true; rubbed(); body.classList.remove('openlog'); });
+addEventListener('pointermove', e => { if (hung || (!cur.down && e.pointerType === 'touch')) return; if (!cur.down && e.target !== cv) { cur.on = false; dirty ||= tool === 'uv'; return; } if (box) aim(e); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (!cur.down) return; cur.down = false; if (e.pointerType === 'touch' && tool !== 'uv') cur.on = false; soon(); });
 cv.addEventListener('contextmenu', e => { e.preventDefault(); if (tool === 'swab' && !hung) turn(); });
 addEventListener('keydown', e => { if (hung || busy || e.metaKey || e.ctrlKey || e.altKey) return; const n = +e.key; if (n >= 1 && n <= 7) return use(TOOLS[n - 1].id); if (e.key === 'r' || e.key === 'R') return tool === 'swab' && turn(); if (e.key === 'Escape') body.classList.remove('openlog');
-  if (document.activeElement !== cv) return; if (e.key.startsWith('Arrow') || e.key === ' ') { e.preventDefault(); snd.start(); keys.add(e.key); cur.on = cur.key = true; if (e.key === ' ' && !e.repeat) { cur.lx = cur.x; cur.ly = cur.y; } } });
+  if (document.activeElement !== cv) return; if (e.key.startsWith('Arrow') || e.key === ' ') { e.preventDefault(); snd.start(); keys.add(e.key); cur.on = cur.key = true; if (e.key === ' ' && !e.repeat) { cur.lx = cur.x; cur.ly = cur.y; rubbed(); } } });
 addEventListener('keyup', e => { if (keys.delete(e.key) && e.key === ' ') soon(); }); addEventListener('blur', () => { keys.clear(); cur.down = false; });
 
 let lookAt = 0; const soon = () => { lookAt = Math.min(lookAt || 1e15, performance.now() + 250); };
@@ -79,9 +83,9 @@ let bladeAt = 0;
 function stamp(u, v, amt, moved, now) {
   const x = u * CW, y = v * CH, r = radius(); changed = true;
   if (tool === 'dust') { const n = dust(S, x, y, r, amt); dusting += n * .02; if (n > 2) motes(Math.min(4, n / 14 | 0) + 1, u, v, '#8b8274'); }
-  if (tool === 'gel') { gel(S, x, y, r, amt * .8); const i = clamp(y | 0, 0, CH - 1) * CW + clamp(x | 0, 0, CW - 1);
+  if (tool === 'gel') { gel(S, x, y, r, amt * .8); if (!meta.flags.gelled) { meta.flags.gelled = true; soon(); } const i = clamp(y | 0, 0, CH - 1) * CW + clamp(x | 0, 0, CW - 1);
     if (S.dirt[i] + S.varnish[i] + S.over[i] < .1 && now > noteAt) say(S.upper[i] > .3 ? 'Only the painting itself left here. Lift this and it goes.' : S.inter[i] > .1 ? 'The varnish between. A plain swab will do it.' : 'That is the old one. Under it, cloth.', 3600); }
-  if (tool === 'swab') { const s = sides[face], o = swab(S, x, y, r, amt, s.load), k = soil(o); s.load = Math.min(1, s.load + k / SIDE_CAPACITY / (r * r / 361)); s.dirt += o.dirt; s.varnish += o.varnish; const p = o.over + o.upper + o.lower; roll += moved * 14;
+  if (tool === 'swab') { const s = sides[face], o = swab(S, x, y, r, amt * eager, s.load), k = soil(o); s.load = Math.min(1, s.load + k / SIDE_CAPACITY / (r * r / 361)); s.dirt += o.dirt; s.varnish += o.varnish; const p = o.over + o.upper + o.lower; roll += moved * 14;
     if (p > .5) { const c = pick(thumbs[o.lower > o.upper + o.over ? 'lower' : o.over > o.upper ? 'over' : 'upper'], u, v); s.paint = Math.min(1, s.paint + p / 700); s.tint = s.tint.map((q, i) => q + (c[i] - q) * .2); }
     if (o.warn > .12) { const c = pick(thumbs.upper, u, v); s.tint = c; s.paint = Math.max(s.paint, .3); if (now > warnAt) { warnAt = now + 1600; snd.squeak(); meta.flags.warn = true; soon(); say('Paint on the swab. Leave this bit alone.', 2600); } }
     let gone = 0; if (o.warn > .3 && o.upper + o.lower > .3) gone = 1; if (gone && !meta.flags.hurt) { meta.flags.hurt = true; soon(); } if (o.upper > 6 && !o.warn && !meta.flags.gelup) { meta.flags.gelup = true; soon(); }
@@ -119,7 +123,7 @@ function step(dt) {
     if (b.k === 'chip') { ox.rotate(b.a); const f = Math.cos(b.f); ox.fillStyle = 'rgba(8,20,20,.28)'; const pa = o => { ox.beginPath(); b.pts.forEach(([x, y]) => ox.lineTo(x + o, y * f + o)); ox.closePath(); ox.fill(); }; pa(3 + b.t * 20); ox.fillStyle = f > 0 ? b.c : '#e8dcc0'; pa(0); ox.strokeStyle = f > 0 ? 'rgba(255,255,255,.55)' : 'rgba(90,70,40,.5)'; ox.lineWidth = 1; ox.stroke(); }
     ox.restore(); }
   for (let i = bits.length - 1; i >= 0; i--) if (bits[i].life <= 0 || bits[i].y > innerHeight + 90) bits.splice(i, 1);
-  if (hung || !cur.on) return; const p = px(cur.x, cur.y); ox.save(); ox.translate(p.x, p.y);
+  if (hung) return; if (!cur.on || ghost && !cur.key) { if (!ghost || tool !== 'swab') return; ghost += dt; const [gx, gy, rx] = CANVASES[id].peek, k = calm ? 0 : Math.sin(ghost * 5.5) * Math.min(1, Math.max(0, Math.sin(ghost * 1.1) * 2 + .9)), g = px((gx + k * rx * .75) / 1000, gy / 1200); if (!cur.on) { ox.save(); ox.translate(g.x, g.y); held(ox, 'swab', Math.max(27, pw * radius() / CW * 1.05), { press: 1, tilt: -k * .12, side: sides[0], next: sides[1], roll: k * 3, pig: '' }); ox.restore(); return; } } const p = px(cur.x, cur.y); ox.save(); ox.translate(p.x, p.y);
   if (tool === 'uv') { ox.strokeStyle = 'rgba(150,220,255,.5)'; ox.lineWidth = 2; ox.beginPath(); ox.arc(0, 0, pw * .35, 0, 7); ox.stroke(); }
   else if (tool === 'lamp') { ox.fillStyle = 'rgba(255,240,150,.35)'; ox.beginPath(); ox.arc(0, 0, 34, 0, 7); ox.fill(); ox.fillStyle = '#fff7c8'; ox.beginPath(); ox.arc(0, 0, 17, 0, 7); ox.fill(); ox.lineWidth = 6; ox.strokeStyle = '#f2b632'; ox.stroke(); }
   else held(ox, tool, Math.max(27, pw * radius() / CW * (tool === 'scalpel' || tool === 'fill' ? 0 : 1.05)), { press: cur.press, tilt: clamp(cur.vx, -.5, .5), side: sides[face], next: sides[(face + 1) % 4], roll, pig: CANVASES[id].pigments[pig] });
@@ -138,7 +142,7 @@ const again = { arm: 0 };
 $('#hang').onclick = () => hang(); $('#back').onclick = () => { unhang(); cv.focus({ preventScroll: true }); };
 const swap = async () => { if (busy) return; if (hung) unhang(); save(); await open(id === 'goose' ? 'lemons' : 'goose'); use('swab', true); if (meta.hung) hang(true); };
 $('#swap').onclick = swap; $('#other').onclick = swap;
-$('#again').onclick = () => { if (!again.arm) { again.arm = 1; $('#again').textContent = 'Really? All the dirt back on?'; return; } fresh(); dusting = 0; unhang(); lines(true); look(); sheetDirty = true; save(); use('dust'); };
+$('#again').onclick = () => { if (!again.arm) { again.arm = 1; $('#again').textContent = 'Really? All the dirt back on?'; return; } fresh(); dusting = 0; unhang(); lines(true); look(); sheetDirty = true; save(); use('swab'); };
 $('#mute').onclick = () => { const m = !snd.muted; snd.mute(m); snd.start(); $('#mute').setAttribute('aria-pressed', m); $('#mute').setAttribute('aria-label', m ? 'Unmute' : 'Mute'); store.set('mute', m); };
 $('#logtab').onclick = () => { const o = body.classList.toggle('openlog'); $('#logtab').setAttribute('aria-expanded', o); $('#logtab').textContent = o ? 'Close' : 'Log'; if (o) $('#lines').scrollTop = 1e6; };
 addEventListener('pagehide', () => S && !busy && save()); document.addEventListener('visibilitychange', () => { if (document.hidden && S && !busy) save(); });
@@ -149,7 +153,7 @@ async function start(data) {
   if (store.get('mute')) { snd.mute(true); $('#mute').setAttribute('aria-pressed', true); }
   await Promise.race([Promise.all(['italic 600 40px "Shantell Sans"', '26px "Caprasimo"'].map(f => document.fonts.load(f))).catch(() => { }), new Promise(r => setTimeout(r, 2500))]);
   try { R = new Renderer(cv); } catch (e) { $('#wait b').textContent = 'This needs WebGL2, and this browser is resting.'; console.warn(e); return; }
-  tray(); layout(); const want = data?.id || store.get('last'); await open(want === 'lemons' ? 'lemons' : 'goose'); if (!meta.log.includes('v1')) use('dust', true); else use(TOOLS.some(t => t.id === data?.tool) ? data.tool : 'swab', true); layout(); if (meta.hung) hang(true); requestAnimationFrame(frame);
+  tray(); layout(); const want = data?.id || store.get('last'); await open(want === 'lemons' ? 'lemons' : 'goose'); use(TOOLS.some(t => t.id === data?.tool) ? data.tool : 'swab', true); layout(); if (meta.hung) hang(true); requestAnimationFrame(frame);
 }
 window.claude?.hot?.snapshot?.(() => { if (S && !busy) save(); return { id, tool }; });
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
