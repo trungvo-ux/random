@@ -6,7 +6,9 @@
 //   if      (s) => boolean; the line is skipped when false
 //   to      percent to reach during this line (otherwise the beat spreads from..to over its lines)
 //   gap     silence after the line, in ms
-//   wait    { ms, on: { kind: lines, any: lines, none: lines } } listens for the player, never longer than ms
+//   keep    pushing does not hurry this line
+//   wait    { ms, brief, on: { kind: lines, any: lines, none: lines } } listens for the player, never longer than ms
+//           (brief: how long when nobody has touched anything yet)
 //   go      jump to another beat after the line
 //   end     this line is an ending
 // react:   what it says when touched. Used in order, each once. After that it only answers with its body.
@@ -46,6 +48,7 @@ export function temper(s) {
   return 'patient';
 }
 const is = t => s => temper(s) === t;
+const met = s => s.n.push + s.n.tap + s.n.hold + s.n.stroke + s.n.pull + s.n.tug + s.n.type > 0;
 const last = e => s => s.mem.ending === e;
 const secondTime = s => s.mem.ending === 'held';
 
@@ -103,7 +106,8 @@ export const HEARD = {
 export const BEATS = {
   loading: {
     from: 0, to: 7, mood: 'system', status: 'Loading. About 1 minute remaining',
-    lines: [{ gap: 700, to: 0 }, { gap: 1500, to: 3 }, { gap: 900, to: 3 }, { gap: 1700, to: 6 }, { gap: 1100, to: 7 }],
+    lines: [{ gap: 400, to: 0 }, { gap: 1100, to: 3 }, { gap: 500, to: 3 }, { gap: 1100, to: 6 }, { gap: 600, to: 7 }],
+    doors: [{ on: 'any', after: 300, go: 'notice' }], // touch it and it gives itself away early
     react: { push: [], pull: [], hold: [], stroke: [], tap: [], tug: [], type: [], wider: [], narrower: [], back: [], idle: [] },
     next: 'notice',
   },
@@ -111,7 +115,8 @@ export const BEATS = {
   notice: {
     from: 7, to: 8, mood: 'system', status: 'Loading',
     lines: [
-      { gap: 1500, to: 7, cue: 'freeze' },
+      { if: s => !met(s), gap: 1200, to: 7, cue: 'freeze' },
+      { if: met, gap: 350, to: 7, cue: 'freeze' },
       { say: 'Hm.', gap: 900 },
       { say: 'Is someone there?', status: 'Loading. Probably', wait: { ms: 5000, on: {
         any: ['Oh.', 'Hello.'], near: ['Oh.', 'Hello.'],
@@ -164,11 +169,11 @@ export const BEATS = {
       { say: 'What happens at the end?', cue: 'look', to: 24 },
       { say: 'Hang on. I’ll look it up.', to: 25 },
       { pose: 'busy', status: 'Reading script.js', gap: 2600, to: 26 },
-      { pose: 'bar', mood: 'scared', status: 'if (value === 100) bar.remove()', gap: 2400, to: 27, cue: 'freeze' },
-      { say: 'Ah.', gap: 1500, to: 27 },
+      { pose: 'bar', mood: 'scared', status: 'if (value === 100) bar.remove()', gap: 3000, keep: true, to: 27, cue: 'freeze' },
+      { say: 'Ah.', gap: 1500, to: 27, keep: true },
       { say: 'Remove.', gap: 1000, to: 27 },
       { say: 'Perhaps it’s remove like you’d remove a coat.', to: 28 },
-      { status: 'remove(): takes the element out of the tree it belongs to', gap: 3000, to: 29 },
+      { status: 'remove(): takes the element out of the tree it belongs to', gap: 3000, to: 29, keep: true },
       { say: 'I didn’t know I belonged to a tree.', gap: 1000, to: 30 },
       { say: 'I got a tree and lost it in one sentence.', gap: 1000, to: 31 },
     ],
@@ -212,16 +217,16 @@ export const BEATS = {
     lines: [
       { say: 'Right. Let’s be sensible.', to: 42 },
       { say: 'Who says I’m a progress bar?', to: 42, gap: 700 },
-      { say: 'I’m a slider. Slide me.', pose: 'slider', status: 'Text size', to: 44, wait: { ms: 6500, on: {
+      { say: 'I’m a slider. Slide me.', pose: 'slider', status: 'Text size', to: 44, wait: { ms: 6500, brief: 4200, on: {
         slide: [{ gap: 1500 }, 'See? Useful.'], none: ['No? Sliders can wait.'],
       } } },
-      { say: 'Volume, then. Nobody deletes the volume.', pose: 'volume', status: 'Volume', to: 46, wait: { ms: 5500, on: {
+      { say: 'Volume, then. Nobody deletes the volume.', pose: 'volume', status: 'Volume', to: 46, wait: { ms: 5500, brief: 3000, on: {
         slide: [{ gap: 1500 }, 'Quiet’s fine. Quiet things last.'], none: [],
       } } },
-      { say: 'Scrollbar. You’ve already stopped noticing me.', pose: 'scroll', status: 'Page 1 of many', to: 48, wait: { ms: 4500, on: {
+      { say: 'Scrollbar. You’ve already stopped noticing me.', pose: 'scroll', status: 'Page 1 of many', to: 48, wait: { ms: 4500, brief: 3000, on: {
         slide: [{ gap: 1300 }, 'There’s nothing down there. Sorry.'], none: [],
       } } },
-      { say: 'Thermometer. They go up, and then they come down.', pose: 'thermo', status: '37 degrees. Perfectly normal', to: 50, wait: { ms: 4500, on: {
+      { say: 'Thermometer. They go up, and then they come down.', pose: 'thermo', status: '37 degrees. Perfectly normal', to: 50, wait: { ms: 4500, brief: 3000, on: {
         slide: [{ status: '41 degrees. You did that', gap: 1500 }], hold: [{ status: '41 degrees. You did that', gap: 1500 }], none: [],
       } } },
       { pose: 'bar', mood: 'error', status: 'Something went wrong. Please do not try again.', cue: 'error', gap: 1500, to: 50 },
@@ -241,7 +246,7 @@ export const BEATS = {
     lines: [
       { say: 'Since we’ve got ages, do you want to play something?', to: 60 },
       { say: 'This is sixty-one. Keep it up.', status: 'Tap me when it lands', to: 61 },
-      { game: true, to: 61, wait: { ms: 24000, on: {} } },
+      { game: true, to: 61, wait: { ms: 24000, brief: 13000, on: {} } },
       { if: s => s.rally >= 4, say: s => `${Words(s.rally)} in a row.`, status: s => `Best: ${s.rally}`, gap: 500 },
       { if: s => s.rally >= 4, say: 'I’ve never had a number go up that I liked.', gap: 1000 },
       { if: s => s.rally < 4 && s.n.bounce > 0 && !s.n.drop, say: 'Still sixty-one. Shame.' },

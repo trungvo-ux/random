@@ -6,6 +6,9 @@ const ROOT = { beats: BEATS, react: REACT, heard: HEARD };
 const KINDS = ['tap', 'push', 'pull', 'hold', 'stroke', 'tug', 'stretch', 'slide', 'type', 'back', 'wider', 'narrower', 'idle', 'bounce', 'drop', 'near'];
 const HANDS = new Set(['tap', 'push', 'pull', 'hold', 'stroke', 'tug', 'stretch', 'slide', 'type', 'bounce', 'back']);
 const zero = () => Object.fromEntries(KINDS.map(k => [k, 0]));
+// It answers hands, but not every time: each answer makes the next one rarer, and it never cuts off a line you have not read yet.
+const patience = s => 4200 + 1900 * Math.min(s.chat ?? 0, 9);
+export const touched = s => [...HANDS].some(k => k !== 'back' && s.n[k] > 0);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const readTime = text => Math.max(1350, 850 + text.length * 47);
@@ -36,7 +39,7 @@ function aim(s, to, over) { s.v0 = s.value; s.v1 = to; s.vt = 0; s.vd = Math.max
 
 function enter(s, id, fx = []) {
   const b = BEATS[id];
-  s.beat = id; s.frames = [{ path: `beats/${id}/lines`, i: -1 }]; s.cur = null; s.pending = null; s.local = zero(); s.resting = false;
+  s.beat = id; s.frames = [{ path: `beats/${id}/lines`, i: -1 }]; s.cur = null; s.local = zero(); s.resting = false; drop(s);
   s.drift = 0; s.beatT = 0; s.slack = b.holdy && s.holding ? 7000 : 0; s.cool = 0;
   if (id !== 'opening' && id !== 'open') s.max = 100;
   if (id !== 'stillopen') { s.value = Math.max(s.value, b.from); if (s.value > b.from + 8) s.value = b.from; }
@@ -45,6 +48,12 @@ function enter(s, id, fx = []) {
   fx.push({ type: 'beat', id });
   advance(s, fx);
   return fx;
+}
+
+// Forget something it meant to say, and leave the line for another time.
+function drop(s) {
+  const m = s.pending?.match(/^(.+\/react\/\w+|react\/\w+)\/(\d+)$/); s.pending = null;
+  if (m && s.used[m[1]] === +m[2] + 1) s.used[m[1]]--;
 }
 
 function advance(s, fx) {
@@ -75,7 +84,7 @@ function advance(s, fx) {
 function begin(s, l, f, count, fx) {
   const text = l.say ? val(l.say, s) : '';
   const speak = l.for ?? (text ? readTime(text) : 0);
-  const dur = speak + (l.gap ?? (text ? 450 : 0)) + (l.wait ? l.wait.ms : 0);
+  const dur = speak + (l.gap ?? (text ? 450 : 0)) + (l.wait ? (l.wait.brief && !touched(s) ? l.wait.brief : l.wait.ms) : 0);
   s.cur = { t: 0, dur, speak, wait: !!l.wait, say: !!text };
   if (l.pose) s.pose = l.pose;
   if (l.mood) s.mood = l.mood;
@@ -140,8 +149,10 @@ function tick(s, dt, fx) {
   if (s.holding && s.holdT > 1500 && s.beatT > 2600) { const d = BEATS[s.beat].doors?.find(d => d.on === 'hold'); if (d) { enter(s, d.go, fx); return; } }
   const l = s.cur && currentLine(s);
   if (l?.live && l.status) s.status = val(l.status, s);
-  if (s.pending && s.cur && s.cool <= 0 && (s.cur.t > 900 || !s.cur.say) && (s.cur.wait || s.frames.length === 1)) {
-    const p = s.pending; s.pending = null; s.cool = 4200; interrupt(s, p, fx); return;
+  s.pendT = s.pending ? (s.pendT ?? 0) + dt : 0;
+  if (s.pendT > 4500 && !s.resting) drop(s); // too late, the moment has gone
+  if (s.pending && s.cur && s.cool <= 0 && (!s.cur.say || s.cur.t > Math.max(900, s.cur.speak * 0.62)) && (s.cur.wait || s.frames.length === 1)) {
+    const p = s.pending; s.pending = null; s.cool = 4200; s.chat = (s.chat ?? 0) + 1; s.chatAt = s.clock; interrupt(s, p, fx); return;
   }
   if (!s.cur) {
     if (s.resting && s.pending) { const p = s.pending; s.pending = null; s.cool = 2500; s.resting = false; s.frames = []; interrupt(s, p, fx); }
@@ -178,7 +189,7 @@ function input(s, e, fx) {
   }
   // Pushing really does make its life shorter. Pulling buys a moment.
   if (s.cur && !s.cur.wait && !BEATS[s.beat].quiet) {
-    if (k === 'push') s.cur.t += s.cur.dur * 0.45;
+    if (k === 'push' && !s.cur.pushed && !currentLine(s)?.keep) { s.cur.pushed = true; s.cur.t += s.cur.dur * 0.4; } // once a line, so it stays readable
     if (k === 'pull') s.cur.t = Math.max(0, s.cur.t - s.cur.dur * 0.25);
   }
   for (const d of BEATS[s.beat].doors ?? []) {
@@ -194,7 +205,9 @@ function input(s, e, fx) {
     if (key && s.cur.t > 250) { const f = s.frames[s.frames.length - 1]; s.frames.push({ path: `${f.path}/${f.i}/wait/on/${key}`, i: -1 }); s.cool = 2500; advance(s, fx); return; }
   }
   if (k === 'type' && e.word && HEARD[e.word] && !s.used['w' + e.word]) { s.used['w' + e.word] = 1; s.pending = `heard/${e.word}`; return; }
-  if (s.cool <= 0 || k === 'back' || k === 'wider' || k === 'narrower') s.pending = reaction(s, k) ?? s.pending;
+  if (k === 'back' || k === 'wider' || k === 'narrower') { const p = reaction(s, k); if (p) { drop(s); s.pending = p; s.pendT = 0; } return; }
+  const fresh = s.n[k] === 1 || BEATS[s.beat].from >= 99; // the first time for anything, and everything at the end, gets an answer
+  if (s.cool <= 0 && !s.pending && (fresh || s.clock - (s.chatAt ?? -1e9) > patience(s))) s.pending = reaction(s, k);
 }
 
 // What the number under the bar should read.

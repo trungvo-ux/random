@@ -22,3 +22,7 @@ of that file) writes to `.shots/`; open the PNGs with the Read tool. Look on des
 mid-motion, criticise your own work like a hard-nosed art director, fix, repeat. Put logic that can be tested without a DOM in its own module, with a few
 `node --test` tests in `yourfolder/test/`. Write a short `README.md` (what it is, how it works, files). Do not commit or push: the lead does that.
 Do not start sub-agents. Aim to finish within about 40 minutes. End with a brief honest report: what works, what you verified, what is weak.
+
+**Shared machine**: several people work here at once. Never delete files in `.shots/` you did not create; prefix yours with your project name. Name
+tests `*.test.mjs`. Keep each browser script under a minute. Look at `ninety-nine/`, `ease-peaks/`, `click-foundry/` and `feral/` for the level of finish expected,
+and make yours look like none of them.

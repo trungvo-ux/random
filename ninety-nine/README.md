@@ -28,7 +28,7 @@ Left and right pull and push. Space holds. Up strokes. Enter taps. Tab moves to 
 - `js/body.js` the soft body: spring centre line, thickness wave, sloshing front edge, poses, outlines
 - `js/hands.js` pointer gestures. `js/voice.js` sound. `js/palette.js` colour worlds. `js/memory.js` localStorage
 - `js/main.js` puts them on the page
-- `test/` run with `node --test test/*.test.js`
+- `test/` run with `node --test test/*.test.mjs`
 
 ## Dev parameters
 
