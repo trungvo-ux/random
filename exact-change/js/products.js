@@ -124,13 +124,20 @@ export const PRODUCTS = {
 
   'Å': { k: 1.2, name: 'THE OTHER SIDE OF THE GLASS', w: 66, h: 92, stick: 0, bg: '#0E4A58', ink: '#F9BEC7', font: '"Chango"', paper: ['#CFE6EA', '#FFC71F', '#0B3A4A'], word: '',
     open: { kind: 'rub', need: 1500, sound: 'glass' },
-    pack(g, p, t = 0, wiped) {
-      rr(g, -33, -46, 66, 92, 4, '#FFC71F'); rr(g, -28, -41, 56, 74, 2, '#F9BEC7'); circ(g, 14, -18, 7, '#FF5A3C'); rect(g, -28, 6, 56, 27, '#7FB3B8'); rect(g, -28, 20, 56, 13, '#C4CBC6'); 
-      at(g, -4, 28, 0, 1, 1, () => { path(g, 'M-9 0Q-10 -22 0 -25T9 0Z', '#E8382C'); circ(g, 0, -27, 6, '#F3C5A2'); path(g, 'M-7 -26Q-7 -36 0 -36T7 -26Q0 -31 -7 -26Z', '#E8382C'); });
-      if (wiped) wiped(g); else { g.globalAlpha = 1 - p; rr(g, -28, -41, 56, 74, 2, '#D5E8EB'); g.globalAlpha = 1; } text(g, '°', 0, 53, 25, '"Chango"', '#0B3A4A'); shine(g, -24, -41, 4, 74, .35);
+    pack(g, p, t = 0, wiped) { // a small window that hangs by a ring. Somebody on the far side has breathed on it and written on it.
+      g.beginPath(); g.arc(0, -52, 6, 0, TAU); g.strokeStyle = '#A8221B'; g.lineWidth = 4.6; g.stroke(); g.beginPath(); g.arc(-.4, -52.5, 6, 0, TAU); g.strokeStyle = '#E8382C'; g.lineWidth = 3.4; g.stroke();
+      rr(g, -33, -46, 66, 92, 4, '#FFC71F'); g.save(); rr(g, -28, -41, 56, 82, 2, '#F9BEC7'); g.beginPath(); g.rect(-28, -41, 56, 82); g.clip(); circ(g, 15, -20, 7, '#FF5A3C'); rect(g, -28, 6, 56, 27, '#7FB3B8'); rect(g, -28, 22, 56, 19, '#C4CBC6');
+      at(g, -4, 41, 0, 1.25, 1.25, () => { path(g, 'M-9 0Q-10 -22 0 -25T9 0Z', '#E8382C'); circ(g, 0, -27, 6, '#F3C5A2'); path(g, 'M-7 -26Q-7 -36 0 -36T7 -26Q0 -31 -7 -26Z', '#C92C23'); circ(g, -2.2, -26.5, .9, '#0B3A4A'); circ(g, 2.2, -26.5, .9, '#0B3A4A'); });
+      if (wiped) wiped(g); else { g.globalAlpha = 1 - p; g.drawImage(breath(), -28, -41, 56, 82); g.globalAlpha = 1; } g.restore(); rect(g, -28, -41, 56, 2, 'rgba(120,80,0,.45)'); shine(g, -24, -41, 4, 82, .35);
     },
     souvenir(g) { path(g, 'M-9 0Q-10 -20 0 -22T9 0Z', '#E8382C'); circ(g, 0, -24, 6, '#F3C5A2'); path(g, 'M-7.5 -23Q-7 -34 0 -34T7.5 -23Q0 -28 -7.5 -23Z', '#E8382C'); circ(g, -2, -23, .9, '#0B3A4A'); circ(g, 2.4, -23, .9, '#0B3A4A'); path(g, 'M8 -12L15 -21', null, '#E8382C', 3.4); } },
 };
+// Breath on the glass, four pixels to a unit, with an Å drawn through it by a finger, running a little.
+let fogged; export function breath() {
+  if (fogged) return fogged; const c = fogged = document.createElement('canvas'); c.width = 224; c.height = 328; const f = c.getContext('2d'); const q = f.createLinearGradient(0, 0, 0, 328); q.addColorStop(0, 'rgba(222,238,240,.8)'); q.addColorStop(.55, 'rgba(222,238,240,.9)'); q.addColorStop(1, 'rgba(222,238,240,.72)'); f.fillStyle = q; f.fillRect(0, 0, 224, 328);
+  f.globalCompositeOperation = 'destination-out'; f.lineCap = f.lineJoin = 'round'; f.lineWidth = 19; f.beginPath(); f.moveTo(60, 214); f.lineTo(112, 88); f.lineTo(162, 216); f.moveTo(80, 170); f.lineTo(146, 168); f.stroke(); f.lineWidth = 13; f.beginPath(); f.arc(112, 44, 20, 0, TAU); f.stroke();
+  f.lineWidth = 6; f.beginPath(); for (const [x, y, l] of [[60, 214, 62], [163, 216, 34], [106, 168, 50], [125, 60, 18]]) { f.moveTo(x, y); f.lineTo(x, y + l); } f.stroke(); return c;
+}
 export const FONTS = ['Chango', 'Abril Fatface', '900 1px "Big Shoulders Display"', 'Oleo Script', 'italic 500 1px "EB Garamond"', 'Bungee', 'Londrina Solid', 'Modak', 'Ultra', 'Bowlby One', 'Berkshire Swash', 'Rammetto One', '600 1px "Barlow Condensed"'];
 
 // An emptied wrapper: a crumpled thing in its own colours with half a word on it.

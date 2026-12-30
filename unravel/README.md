@@ -3,11 +3,12 @@
 A full screen piece of knitting that says something, with a loose end. Pull it and the message comes undone stitch by stitch, and there is
 another message knitted underneath. Type, and the needles rip back as far as the words differ and knit up again with the yarn you freed.
 
-- **Pull** the end (or hold Enter on it; arrow up knits back). Further is faster. Let go and the open loops wait.
+- **Pull** the end (or hold Enter on it; arrow up knits back). Further is faster, and it gathers pace while you keep at it: about twenty seconds a layer. Let go and the open loops wait.
 - **Press** the fabric to part the stitches, drag to stretch it. **Tap the heap** to wind it into a ball.
 - **Balls**: wool, silk (slips on after you let go), elastic (twangs), chenille (heavy, gives in clumps), tinsel. Drag one on, or tap.
 - **Moth** eats a hole and the middle stitch ladders. **Crochet hook** hooks the ladder up and darns the hole in the wrong colours.
-- **Label**: turn it over to write the hidden layer. Copy gives a `KNIT-...` code holding both; paste it into the label (or anywhere) to load it.
+- **Label**: type anywhere to write the top layer. Turn it over to write the hidden layer. Copy gives a `KNIT-...` code holding both; paste it into the label (or anywhere) to load it.
+  The hidden layer is only put in once there is something knitted on top of it.
 
 ## How it works
 

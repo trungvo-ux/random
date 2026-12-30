@@ -10,7 +10,7 @@ const L = {
   poor: ['NOT ENOUGH', 'A BIT MORE'], vend: ['GOOD CHOICE', 'COMING DOWN', 'MIND YOUR HEAD', 'ONE MOMENT'], hang: ['IT IS STUCK. OH.', 'WELL. ROCK ME.', 'NOT MY FAULT'],
   freed: ['TA-DA', 'MEANT TO DO THAT'], two: ['TWO. SHHH.'], gift: ['ON THE HOUSE'], shove: ['OI', 'EASY', 'GENTLY', 'I AM BOLTED DOWN'], warn: ['I MEAN IT', 'LAST WARNING'],
   tilt: ['* * * TILT * * *'], sulk: ['...', 'NO.', 'NOT TALKING', 'HMPH'], sorry: ['FINE. FORGIVEN.'], pat: ['OH', 'HM. NICE.', 'COLD HANDS', 'AGAIN'], tap: ['TOK', 'THAT IS MY FACE', 'YES?'],
-  soldout: ['ALL GONE'], letter: ['LETTER FIRST'], 'noÅ': ['THERE IS NO C4'], refused: ['NOT FOR YOU', 'SAY SORRY'], pant: ['5 KR FOR RUBBISH', 'YUM. PAPER.'], restock: ['MADE ANOTHER ONE'],
+  soldout: ['ALL GONE'], letter: ['LETTER FIRST'], 'noÅ': ['THERE IS NO C4', 'Å IS NOT C4', 'I HAVE NO Å KEY'], refused: ['NOT FOR YOU', 'SAY SORRY'], pant: ['5 KR FOR RUBBISH', 'YUM. PAPER.'], restock: ['MADE ANOTHER ONE'],
   under: ['DUSTY DOWN THERE', 'THAT TICKLES'], moth: ['SHE BORROWED IT'], notmoney: ['NOT MONEY', 'A STONE. REALLY.'],
   ring0: ['NOT FOR SALE', 'ASK NICELY', 'I HAVE NO Å KEY', 'ONLY A PLAIN A', 'MISSING ITS RING', 'WHO HAS A RING', 'LOOK UP'],
   ringNo: ['THAT IS MY NAME', 'NOT YOU. NOT YET', 'BE NICE FIRST'], ringYes: ['OH. GO ON THEN', 'MIND MY NAME'], ringOff: ['I AM SMATT NOW'],

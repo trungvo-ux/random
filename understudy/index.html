@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Understudy</title>
+<meta name="claude:search" content="Understudy is a miniature paper theatre that performs your hand. Draw a motion on the stage with a mouse, finger or arrow keys and a cast of jointed puppets repeats it with your timing: a ham, a shy one, a professional, a drunk and a chorus. Trim, stretch and steady the take on a rope, then copy it as CSS linear() keyframes, an offset-path, a fitted spring or Web Animations code, previewed on real interface parts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Londrina+Solid:wght@300;400;900&family=Rethink+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="house">
+  <h1 class="sr">Understudy</h1>
+  <aside id="wall" aria-label="Posters: saved takes"><ul id="posters"></ul></aside>
+  <section id="stagebox" aria-label="Stage">
+    <canvas id="stage" tabindex="0" role="application" aria-label="The stage. Drag to perform a motion. Or use the arrow keys, which build up speed, and Enter to start and stop."></canvas>
+    <div id="props"><div id="prop"></div></div>
+    <button id="rope" type="button" aria-label="Pull the curtain rope: next act"></button>
+    <button id="mute" type="button" aria-pressed="false" aria-label="Mute the orchestra"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path class="on" d="M16 8q3 4 0 8M19 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </section>
+  <section id="desk" aria-label="Stage manager">
+    <p id="cue" aria-live="polite"></p>
+    <div id="tools">
+      <button id="play" type="button" class="main">Again</button>
+      <button id="loop" type="button" aria-pressed="false">Loop</button>
+      <button id="duet" type="button" aria-pressed="false">Two-hander</button>
+      <button id="hang" type="button">Hang poster</button>
+      <button id="export" type="button" aria-expanded="false" aria-controls="shop" class="hot">Take it home</button>
+    </div>
+  </section>
+  <section id="cast" aria-label="Cast"><div id="chips" role="group" aria-label="Who performs"></div><p id="note"></p></section>
+  <section id="shop" aria-label="Export" hidden>
+    <h2>In costume</h2>
+    <div class="row" id="costumes" role="group" aria-label="Costume"></div>
+    <div class="row seg" id="who" role="group" aria-label="Which motion plays"></div>
+    <div class="row seg" id="modes" role="group" aria-label="Shape of the export"></div>
+    <svg id="graph" viewBox="0 0 360 132" role="img" aria-label="Progress over time: your take, the fitted linear() and the spring"></svg>
+    <p id="facts"></p>
+    <label class="rng" for="tol"><span>Fussiness</span><input id="tol" type="range" min="0" max="100" value="55"></label>
+    <div class="code"><h3>CSS</h3><button type="button" data-copy="css">Copy</button><pre id="css" tabindex="0"></pre></div>
+    <div class="code"><h3>Spring</h3><button type="button" data-copy="spring">Copy</button><p id="verdict"></p><pre id="spring" tabindex="0"></pre><button type="button" data-copy="springcss" class="wide">Copy the spring as linear()</button></div>
+    <div class="code"><h3>Web Animations</h3><button type="button" data-copy="js">Copy</button><pre id="js" tabindex="0"></pre></div>
+  </section>
+  <section id="rail" aria-label="Timeline">
+    <div id="line"><svg id="rope-svg" aria-hidden="true"></svg>
+      <button type="button" class="h in" role="slider" aria-label="Trim the start"><i></i></button><button type="button" class="h out" role="slider" aria-label="Trim the end"><i></i></button><button type="button" class="h knot" role="slider" aria-label="Stretch or squeeze time"><i></i></button><button type="button" class="h head" role="slider" aria-label="Scrub"><i></i></button>
+    </div>
+    <label class="rng" for="steady"><span>Steady hand</span><input id="steady" type="range" min="0" max="100" value="0"></label>
+  </section>
+</main>
+<style id="costume-css"></style>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

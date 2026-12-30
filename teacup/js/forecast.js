@@ -48,7 +48,8 @@ export function forecast(s) {
   const h = hazard(s), sea = seaState(s.wave);
   const mid = h || (f >= 3 || sea !== 'smooth' ? sea : 'nothing to report');
   const line = `${best.name}: ${wind}, ${mid}. Visibility: ${visibility(s)}.`;
-  const tail = f >= 10 ? ' Small craft: goodbye.' : f >= 8 && s.boat === 'sailing' ? ' Small craft: reconsider.' : s.boat === 'moored' ? ' Small craft: ashore, on biscuit.'
+  const aboard = s.boat === 'sailing' ? s.aboard || 0 : 0; // water in the boat, 0 to 1. The craft reports on the craft, the wind on the wind.
+  const tail = s.overboard > 0 ? ' Rescue: any finger will do.' : s.boat === 'foundering' || s.boat === 'capsized' ? ' Small craft: goodbye.' : aboard > 0.55 ? ' Small craft: pick them up.' : aboard > 0.18 ? ' Small craft: bailing.' : f >= 8 && s.boat === 'sailing' ? ' Small craft: reconsider.' : f >= 10 && s.boat !== 'moored' ? ' Small craft: goodbye.' : s.boat === 'moored' ? ' Small craft: ashore, on biscuit.'
     : s.temp < 0.2 ? ' Temperature: a disappointment.' : s.temp < 0.4 ? ' Temperature: drink up.' : s.trend > 0.05 && f >= 4 ? ' Rising.' : '';
   return line + tail;
 }

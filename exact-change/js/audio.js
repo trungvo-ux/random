@@ -1,16 +1,16 @@
 // Everything you hear is made here. Nothing exists until the first touch.
-let ac, master, noiseBuf, muted = false, loops = new Set();
+const LEVEL = 0.8; let ac, master, noiseBuf, muted = false, loops = new Set();
 export function wake() {
   if (!ac) {
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-    master = ac.createGain(); master.gain.value = muted ? 0 : 0.5;
+    master = ac.createGain(); master.gain.value = muted ? 0 : LEVEL;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8; comp.attack.value = 0.002; master.connect(comp).connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     room();
   }
   if (ac.state === 'suspended') ac.resume();
 }
-export function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.5, ac.currentTime, 0.03); }
+export function mute(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : LEVEL, ac.currentTime, 0.03); }
 export const sleep = h => { if (ac) h ? ac.suspend() : ac.resume(); };
 export function tone(f, dur = 0.2, vol = 0.2, o = {}) {
   if (!ac) return; const t = ac.currentTime + (o.at || 0), osc = ac.createOscillator(), a = ac.createGain();
@@ -37,7 +37,7 @@ export const hush = () => { for (const l of [...loops]) l.stop(); };
 // The quay: compressor, sea, the odd gull.
 let hum = [], sea;
 function room() {
-  hum = [[50, .10, 'sine'], [100, .05, 'triangle'], [149, .018, 'sawtooth'], [301, .004, 'sawtooth']].map(([f, v, k]) => { const l = loop(k, f, { keep: 1, lp: 420, glide: .5 }); l.v = v; return l; });
+  hum = [[50, .05, 'sine'], [100, .03, 'triangle'], [149, .011, 'sawtooth'], [301, .003, 'sawtooth']].map(([f, v, k]) => { const l = loop(k, f, { keep: 1, lp: 420, glide: .5 }); l.v = v; return l; });
   sea = loop('noise', 500, { keep: 1, type: 'lowpass', glide: 1.6 }); setHum(1);
   let k = 0; setInterval(() => { if (ac.state === 'running') sea.set(k++ % 2 ? .012 : .035, k % 2 ? 380 : 700); }, 2600);
 }

@@ -17,7 +17,7 @@ export class World {
     this.layout(false); this.home();
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
-  layout(port) { this.port = port; this.at = port ? { jug: [-1.05, -2.62], sugar: [1.02, -2.7], biscuit: [-1.13, 2.62], bag: [0.05, 2.72], boat: [1.22, 2.6] } : { jug: [-2.5, -0.85], sugar: [-2.5, 0.92], biscuit: [2.68, -1.0], bag: [2.7, 0.35], boat: [2.45, 1.42] }; }
+  layout(port) { this.port = port; this.at = port ? { jug: [-1.05, -2.62], sugar: [1.02, -2.7], biscuit: [-1.03, 2.62], bag: [0.12, 2.72], boat: [1.22, 2.6] } : { jug: [-2.5, -0.85], sugar: [-2.5, 0.92], biscuit: [2.68, -1.0], bag: [2.7, 0.35], boat: [2.45, 1.42] }; }
   home() { const a = this.at; for (const [o, k] of [[this.jug, 'jug'], [this.cookie, 'biscuit'], [this.spare, 'boat']]) if (!o.held) { o.p = [a[k][0], 0, a[k][1]]; o.v = [0, 0, 0]; } if (!this.bag.in && !this.bag.held) this.bag.p = [a.bag[0], 0.1, a.bag[1]]; }
   get Rt() { return cupR(Math.max(0.004, this.level)); }
   get full() { return this.level > 0.05; }
@@ -94,7 +94,7 @@ export class World {
     if (this.power > 0.7 && wet) { this.nextBolt -= dt; if (this.nextBolt < 0) { this.nextBolt = 1.7 + this.rnd() * 4.5 * (1.3 - this.power); this.strike(); } }
     this.lightningT = Math.max(0, (this.lightningT || 0) - dt);
     // what the wireless says
-    this.state = { ...m, level: this.level, power: this.power, steam: steam(this.temp), temp: this.temp, skin: this.skin, ice: this.ice.filter(i => i.in).length, biscuit: this.biscuit && this.biscuit.in ? { soft: this.biscuit.b.soft, fallen: this.biscuit.b.fallen } : null, monster: this.bag.in && this.bag.rise > 0.5, boat: this.boat ? (this.boat.moored > 0.5 ? 'moored' : this.boat.b.state) : 'none', overboard: this.people.length, rain: this.rainAmt, lightning: this.lightningT > 0, trend: this.trend, lastArea: this.lastArea };
+    this.state = { ...m, level: this.level, power: this.power, steam: steam(this.temp), temp: this.temp, skin: this.skin, ice: this.ice.filter(i => i.in).length, biscuit: this.biscuit && this.biscuit.in ? { soft: this.biscuit.b.soft, fallen: this.biscuit.b.fallen } : null, monster: this.bag.in && this.bag.rise > 0.5, boat: this.boat ? (this.boat.moored > 0.5 ? 'moored' : this.boat.b.state) : 'none', aboard: this.boat?.b.water || 0, overboard: this.people.length, rain: this.rainAmt, lightning: this.lightningT > 0, trend: this.trend, lastArea: this.lastArea };
   }
   strike() { const b = this.boat, tall = b && b.b.state === 'sailing' && this.rnd() < 0.3; const a = this.rnd() * TAU, r = 0.25 + 0.5 * this.rnd(), s = tall ? b.s : [r * Math.cos(a), r * Math.sin(a)], end = this.water(...s).p, a2 = a + (this.rnd() < 0.5 ? -1 : 1) * (0.5 + 0.5 * this.rnd()), st = [Math.cos(a2) * 1.0, 1.95, Math.sin(a2) * 0.95 - 0.1];
     const walk = (A, B, n, j) => { const o = [A]; for (let i = 1; i < n; i++) { const t = i / n; o.push([0, 1, 2].map(k => lerp(A[k], B[k], t) + (this.rnd() - 0.5) * j)); } o.push(B); return o; }; const main = walk(st, end, 11, 0.17), forks = []; for (let i = 0; i < 4; i++) { const o = main[2 + ((this.rnd() * 7) | 0)]; forks.push(walk(o, [o[0] + (this.rnd() - 0.5) * 0.7, o[1] - 0.15 - 0.35 * this.rnd(), o[2] + (this.rnd() - 0.5) * 0.7], 5, 0.09)); }
@@ -158,6 +158,8 @@ export class World {
     const sq = this.spoon; if (sq.inTea) { const d = [o.s[0] - sq.p[0] / this.Rt, o.s[1] - sq.p[2] / this.Rt], q = Math.hypot(...d); if (q < 0.26 && q > 1e-4) { o.s[0] += d[0] / q * (0.26 - q) * 0.4; o.s[1] += d[1] / q * (0.26 - q) * 0.4; bump += 0.02 * (sq.sp || 0); } }
     const st = o.b.state; stepBoat(o.b, { beam: Math.atan(beam) * 0.62, keel: keel * 0.8, chop: Math.hypot(w.hx, w.hy) * 0.8, rain: this.rainAmt, gust: (this.rnd() - 0.5) * 14 * this.power, bump: bump * dt * 6 }, dt);
     if (st === 'sailing' && o.b.state !== 'sailing') { this.sound.plop(1); this.splash(...o.s, 1.2, 0.2); const n = o.crew; o.crew = 0; for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.5; this.people.push({ s: [clamp(o.s[0] + 0.2 * Math.cos(a), -0.6, 0.6), clamp(o.s[1] + 0.2 * Math.sin(a), -0.6, 0.6)], v: [0.3 * Math.cos(a), 0.3 * Math.sin(a)], t: 0, ph: this.rnd() * 6 }); } }
+    // the crew bail: small arcs of tea over the side, more of them the lower it sits
+    if (o.b.state === 'sailing' && o.b.water > 0.12 && this.rnd() < dt * (4 + 14 * o.b.water)) { const a = this.rnd() * TAU; this.drops.push({ p: [w.p[0], w.p[1] + 0.12, w.p[2]], v: [0.7 * Math.cos(a), 1.5 + 0.5 * this.rnd(), 0.7 * Math.sin(a)], r: 0.0118 }); }
     if (o.b.state === 'sunk') this.boat = null;
   }
   movePeople() { this.people = this.people.filter(p => { p.t += dt; const b = this.biscuit; if (p.on && b && !b.b.fallen) { p.s[0] += (b.s[0] + p.o[0] - p.s[0]) * ease(8); p.s[1] += (b.s[1] + p.o[1] - p.s[1]) * ease(8); p.t = 0; return true; } this.float(p, 2.5, 0.06); if (b?.in && !b.b.fallen) { const d = [b.s[0] - p.s[0], b.s[1] - p.s[1]], q = Math.hypot(...d); p.v[0] += dt * d[0] / q * 0.7; p.v[1] += dt * d[1] / q * 0.7; if (q < 0.36) { p.on = true; const a = this.rnd() * TAU; p.o = [0.15 * Math.cos(a), 0.15 * Math.sin(a)]; this.sound.drip(); } } if (p.t > 70) { this.sound.drip(); this.lost = (this.lost || 0) + 1; return false; } return true; }); }

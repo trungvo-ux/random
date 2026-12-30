@@ -109,7 +109,7 @@ export const TEA_F = COMMON + `in vec2 s;in vec3 q;out vec4 o;uniform mat4 Mo;un
 const vec3 SIG=vec3(.30,1.75,7.);
 vec3 bottom(vec3 b,out float r){r=length(b.xz);float a=atan(b.z,b.x)/(2.*PI);vec3 c=lin(vec3(1.,.985,.955));vec4 ro=textureLod(tRose,b.xz/1.5+.5,1.);c=mix(c,lin(ro.rgb/max(ro.a,.01)),ro.a*step(r,.72));if(b.y>.5)c=lin(textureLod(tIn,vec2(a,1.-(b.y-.5)/.5),1.).rgb);
  vec4 lf=textureLod(tLeaf,b.xz/1.8+.5,0.);float sh=textureLod(tLeaf,(b.xz+LC.xz*.03)/1.8+.5,0.).a;c*=1.-.4*sh;c=mix(c,lin(lf.rgb/max(lf.a,.01)),lf.a);return c;}
-float M(vec2 p){return texture(tDye,p*.5+.5).x;}
+float M(vec2 p){return textureLod(tDye,p*.5+.5,0.).x;}
 void main(){vec2 uv=s*.985*.5+.5;float rr=length(s);vec4 sf=texture(tSurf,uv),dy=texture(tDye,uv);vec2 vel=texture(tVel,uv).xy;float sp=length(vel);
  float milk=dy.x,skin=dy.w;
  // fine ripple the grid cannot hold, carried with the flow; skin irons it flat and then wrinkles it
@@ -120,28 +120,27 @@ void main(){vec2 uv=s*.985*.5+.5;float rr=length(s);vec4 sf=texture(tSurf,uv),dy
  float px=1.6/384.;float mk=smoothstep(.02,.9,milk);vec2 mg=vec2(M(s+vec2(px*2.,0))-M(s-vec2(px*2.,0)),M(s+vec2(0,px*2.))-M(s-vec2(0,px*2.)))/(8.*px);
  vec3 n=normalize(vec3(-gr.x,1.,-gr.y)),v=normalize(eyeC-q);
  // refract to the china
- vec3 rf=refract(-v,n,.75);vec3 b=q;float t=0.;for(int i=0;i<7;i++){vec3 c=q+rf*t;float gap=c.y-cupY(min(length(c.xz),RR*.999));t+=max(gap,0.)*.82+.002;}b=q+rf*t;float r;vec3 bc=bottom(b,r);
+ vec3 rf=refract(-v,n,.75);// how much of it milk covers; under thick milk nobody can see the bottom, so nobody works it out
+ float det=texture(uNoise,s*1.3+vec2(.2,.1)).b;float mm=max(0.,milk-.10*det);float al=1.-exp(-mm*(2.2+mm*5.));bool deep=al<.985;
  float shade=smoothstep(-.03,.10,RR-length(q.xz+LC.xz*((H-q.y)/LC.y)));
  vec3 wq3=(Mo*vec4(q,1)).xyz;float ss=sun(wq3+vec3(0,.012,0),false,false);
- vec2 cu=b.xz/Rt*.5*.94+.5;vec4 ca=texture(tCau,cu);float lit=smoothstep(-.05,.16,RR-length(b.xz+LC.xz*((H-b.y)/LC.y)))*mix(1.,ss,.8);
- vec3 key=mix(vec3(.50,.62,.72)*.42,vec3(1.18,1.10,.96),dim);
+ vec3 key=mix(vec3(.50,.62,.72)*.42,vec3(1.18,1.10,.96),dim),col=vec3(0);float glow=0.;
+ vec3 lamb=key*shade*ss*.9+mix(vec3(.22,.24,.30),vec3(.50,.46,.50),dim);
+ if(deep){vec3 b=q;float t=0.;for(int i=0;i<7;i++){vec3 c=q+rf*t;float gap=c.y-cupY(min(length(c.xz),RR*.999));t+=max(gap,0.)*.82+.002;}b=q+rf*t;float r;vec3 bc=bottom(b,r);
+ vec2 cu=b.xz/Rt*.5*.94+.5;vec4 ca=textureLod(tCau,cu,0.);glow=ca.y*smoothstep(.985,.94,al);float lit=smoothstep(-.05,.16,RR-length(b.xz+LC.xz*((H-b.y)/LC.y)))*mix(1.,ss,.8);
  float cst=pow(max(ca.x,0.),1.6);bc*=key*lit*(.10+.80*min(cst,2.6)+.40*min(ca.y,2.))+mix(.13,.34,dim)*vec3(1.,.93,.92)+vec3(.8,.9,1.)*flash*1.3;
  vec3 sig=SIG*strength;vec3 tr=exp(-sig*t);
- vec3 col=bc*tr;
+ col=bc*tr;
  // milk within: two looks into the depth
- vec3 lamb=key*shade*ss*.9+mix(vec3(.22,.24,.30),vec3(.50,.46,.50),dim);
- for(int i=1;i>=0;i--){float dp=(i==1?.34:.12)*min(1.,level*1.6);vec3 c=q+rf*dp;float dm=texture(tDye,c.xz/Rt*.5+.5).y;float al=1.-exp(-dm*(i==1?1.5:1.0));col=mix(col,vec3(1.,.70,.40)*lamb*exp(-sig*dp*.62)*.86,al);}
+ for(int i=1;i>=0;i--){float dp=(i==1?.34:.12)*min(1.,level*1.6);vec3 c=q+rf*dp;float dm=textureLod(tDye,c.xz/Rt*.5+.5,0.).y;col=mix(col,vec3(1.,.70,.40)*lamb*exp(-sig*dp*.62)*.86,1.-exp(-dm*(i==1?1.5:1.0)));}}
  // surface cloud: march towards the window for self shadow, light the slopes
- float so=0.;vec2 sd=normalize(LC.xz);for(int i=1;i<=6;i++){float k=float(i)*.021;so+=max(0.,M(s+sd*k)-milk-k*2.1);}
- float det=texture(uNoise,s*1.3+vec2(.2,.1)).b;float mm=max(0.,milk-(.10+.10*sp*.0)*det);float al=1.-exp(-mm*(2.2+mm*5.));
+ vec3 mc=vec3(0);if(al>.002){float so=0.;vec2 sd=normalize(LC.xz);for(int i=1;i<=6;i++){float k=float(i)*.021;so+=max(0.,M(s+sd*k)-milk-k*2.1);}
  vec3 mn=normalize(vec3(-mg.x*.045-gr.x,1.,-mg.y*.045-gr.y));float ml=mix(.80,clamp(dot(mn,LC),0.,1.),.62);
  vec3 cl=mix(vec3(1.,.74,.48),vec3(1.,.955,.89),smoothstep(.05,.75,mm));
- vec3 mc=cl*(key*shade*ss*(ml*1.15)*exp(-so*1.1)+mix(vec3(.10,.12,.20),vec3(.52,.36,.33),dim)*(1.-.25*min(1.,so))+key*shade*ca.y*.18);mc+=cl*vec3(.75,.88,1.)*flash*(1.4*max(0.,dot(mn,normalize(flashP-wq3)))+.4)/(.5+dot(flashP-wq3,flashP-wq3)*.6);
+ mc=cl*(key*shade*ss*(ml*1.15)*exp(-so*1.1)+mix(vec3(.10,.12,.20),vec3(.52,.36,.33),dim)*(1.-.25*min(1.,so))+key*shade*glow*.18);mc+=cl*vec3(.75,.88,1.)*flash*(1.4*max(0.,dot(mn,normalize(flashP-wq3)))+.4)/(.5+dot(flashP-wq3,flashP-wq3)*.6);}
  col=mix(col,mc,al);
  // froth where it breaks
  float fm=sf.w;float fn=texture(uNoise,s*2.6-vel*.02).b;float fo=smoothstep(.45,1.15,fm*1.0+fn*.5-.28)*.62;vec3 fc=vec3(1.,.93,.80)*(lamb*.95+flash*.7);col=mix(col,fc,fo);
- // bubbles that hug the wall
- float an=atan(s.y,s.x);float bb=texture(uNoise,vec2(an*1.9,rr*7.)).a;
  // skin
  col=mix(col,vec3(.80,.52,.30)*lamb,sk*.42);
  // window in the tea

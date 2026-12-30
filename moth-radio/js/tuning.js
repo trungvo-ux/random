@@ -15,3 +15,11 @@ export function reception(pos, { moth = 0, bend = 0 } = {}) {
 }
 /** Weight on the needle: a moth sitting out at the tip pulls it down whichever side it leans. */
 export const sag = (angle, moths) => moths.reduce((s, m) => s + m.w * m.r * Math.sin(angle), 0);
+/** Old sets had a circuit that leaned towards the nearest carrier once you let go. Null when there is nothing plain to lean on,
+ *  and never near the stations that have to be earned, so the gap between Skerry and Snow stays where you leave it. */
+export function settle(pos) { let best = null; for (const s of STATIONS) if (!best || Math.abs(s.at - pos) < Math.abs(best.at - pos)) best = s; const d = Math.abs(best.at - pos); return best.needs || d > 3.6 || d < .12 ? null : best.at; }
+/** Whatever localStorage hands back, turned into a radio that works. A new one is found playing, not between stations. */
+export function settings(v) {
+  const n = (x, d, a, b) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d, p = Array.isArray(v?.presets) && v.presets.length === 5 ? v.presets.map(x => Number.isFinite(x) ? n(x, 0, LO, HI) : null) : [7, 36, 62, null, null];
+  return { pos: n(v?.pos, 27.3, LO, HI), vol: n(v?.vol, .72, 0, 1), tone: n(v?.tone, .62, 0, 1), light: n(v?.light, .74, 0, 1), bend: n(v?.bend, 0, -1, 1), presets: p, latched: [0, 1, 2, 3, 4].includes(v?.latched) ? v.latched : -1 };
+}

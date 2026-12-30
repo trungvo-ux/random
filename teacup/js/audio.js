@@ -5,7 +5,7 @@ export class Sound {
   wake() {
     if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
     const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!A) return; let c; try { c = this.c = new A(); } catch { return; }
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.7; this.out.connect(comp); comp.connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 1.1; this.out.connect(comp); const lid = c.createWaveShaper(); lid.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 - 1, a = Math.abs(x); return Math.sign(x) * (a < .6 ? a : .6 + .3 * Math.tanh((a - .6) / .3)); }); comp.connect(lid); lid.connect(c.destination); // straight up to .6, then a soft lid at .9
     this.bus = c.createGain(); this.bus.connect(this.out);
     // a small kitchen
     const n = c.sampleRate * 1.3 | 0, ir = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 7); } const rv = c.createConvolver(); rv.buffer = ir; this.send = c.createGain(); this.send.gain.value = 0.22; this.bus.connect(this.send); this.send.connect(rv); rv.connect(this.out); this.rv = rv;
@@ -13,8 +13,8 @@ export class Sound {
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.4; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.bus); s.start(); return { fl, g }; };
     this.l = { swirl: loop('bandpass', 420, 1.6), rain: loop('highpass', 3800, 0.4), rain2: loop('bandpass', 1500, 0.6), wind: loop('bandpass', 300, 5), wind2: loop('bandpass', 610, 9), pour: loop('bandpass', 600, 3), blow: loop('bandpass', 900, 0.7) };
   }
-  mute(m) { this.muted = m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 0.7, this.c.currentTime, 0.04); }
-  hush(h) { if (this.c) this.out.gain.setTargetAtTime(h || this.muted ? 0 : 0.7, this.c.currentTime, 0.1); }
+  mute(m) { this.muted = m; if (this.c) this.out.gain.setTargetAtTime(m ? 0 : 1.1, this.c.currentTime, 0.04); }
+  hush(h) { if (this.c) this.out.gain.setTargetAtTime(h || this.muted ? 0 : 1.1, this.c.currentTime, 0.1); }
   set(s) { if (!this.c) return; const t = this.c.currentTime, L = this.l, w = Math.sin(t * 0.7) * 0.5 + Math.sin(t * 1.9 + 1) * 0.3, g = (k, v, f) => { L[k].g.gain.setTargetAtTime(v, t, 0.09); if (f) L[k].fl.frequency.setTargetAtTime(f, t, 0.12); };
     g('swirl', Math.min(0.16, s.swirl * 0.085), 260 + s.swirl * 330 + 90 * Math.sin(t * 9)); g('rain', s.rain * 0.05); g('rain2', s.rain * 0.035); const W = s.wind ** 2; g('wind', W * 0.30, 250 + 190 * W + 90 * w); g('wind2', W * 0.12, 560 + 260 * W + 170 * w); g('pour', Math.min(0.2, s.pour * 0.15), 480 + s.fill * 900 + 160 * Math.sin(t * 31) * Math.sin(t * 17)); g('blow', s.blow * 0.12, 800 + 150 * w); }
   tone(f, a, d, { t = 0, type = 'sine', to, pan = 0, atk = 0.001 } = {}) { const c = this.c; if (!c || a < 0.0005) return; const n = c.currentTime + t, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); if (to) o.frequency.exponentialRampToValueAtTime(to, n + d); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(a, n + atk); g.gain.exponentialRampToValueAtTime(0.0001, n + d); o.connect(g); let e = g; if (pan && c.createStereoPanner) { e = c.createStereoPanner(); e.pan.value = pan * 0.6; g.connect(e); } e.connect(this.bus); o.start(n); o.stop(n + d + 0.05); }

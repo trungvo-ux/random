@@ -2,7 +2,8 @@
 
 One cup of tea, full screen, that is also the sea. Drag in the tea to stir (hard enough and a cyclone forms), drag the jug
 over the cup to pour, drag sugar, biscuit, teabag or paper boat in, press and hold on the tea or swipe across the cloth to
-blow, tap the china, pull the handle to drink. The hem of the tablecloth reads out a shipping forecast measured from the water.
+blow, tap the china, pull the handle to drink. The hem of the tablecloth reads out a shipping forecast measured from the water, and, until you have stirred and poured once, suggests both. Tap crew in the water to
+rescue them; a boat lasts about twenty seconds in a full cyclone and bails while it goes down.
 
 - `js/fluid.js` GPU stable fluids (velocity, vorticity confinement, pressure), a shallow wave equation riding on that pressure,
   four dyes (surface milk, deep milk, tannin, skin). `CPUFluid` is the same tea on the processor, used without float render targets.

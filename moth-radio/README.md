@@ -11,6 +11,9 @@ composed live by code, plus a thirteenth song that exists only where two of them
   Keyboard: focus the aerial and press Enter. The last station needs the aerial bent.
 - Hold a preset key to store. Dim the light and the moths go home.
 
+- Let go near a station and the dial leans onto it. It never does that beside the ones you have to earn, nor after the fine knob.
+- In a hidden tab a station plays on at a third of the level; plain static goes silent.
+
 ## How it works
 `bake/bake.c` is a small path tracer that photographs the radio twice, once in moonlight and once lit only by its own dial. The page mixes
 the two plates in linear light, so the light knob, dial tint, knob rotation and key travel are real renders. `bake/bake.sh` rebuilds `img/`.
@@ -23,6 +26,8 @@ the two plates in linear light, so the light knob, dial tint, knob rotation and 
 | `js/scripts.js` | announcers, programmes, schedule |
 | `js/scene.js`, `js/worlds.js`, `js/moths.js` | plates and shader; the pictures in the dial; generated moths |
 | `js/main.js` | controls, physics, captions, logbook |
+
+Reverbs, static and struck notes are made ahead of need in idle moments, nearest station first (`Radio.warm`), so tuning in does not stop the picture.
 
 ## Checks
 `node --test test/*.test.mjs` for composition, tuning, schedule and voice. From the repo root:

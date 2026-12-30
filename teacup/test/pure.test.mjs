@@ -57,3 +57,13 @@ test('the leaves know how you stirred', () => {
   const star = read(stir(t => { const a = 2.2 * Math.sin(t * 6.2832 * 2.5); return [0.6 * Math.cos(a), 0.6 * Math.sin(a)]; })); assert.equal(star.figure, 'star');
   for (const figure of ['heap', 'eye', 'star', 'spiral', 'ring', 'anchor', 'waves', 'fish', 'bird']) for (let u = 0; u <= 1; u += 0.01) { const [x, y] = figurePoint({ figure, n: 4 }, { hand: 1 }, u, 0.3, 0.9); assert.ok(Math.hypot(x, y) < 0.95, figure + u); }
 });
+
+test('the wireless says what to do about the boat, in order of urgency', () => {
+  const gale = { ...base, areas: areas(0, 1.9), power: 0.9, swirl: 0.9, boat: 'sailing' };
+  assert.match(forecast({ ...gale, aboard: 0 }), /reconsider/); assert.match(forecast({ ...gale, aboard: 0.3 }), /bailing/); assert.match(forecast({ ...gale, aboard: 0.7 }), /pick them up/);
+  assert.match(forecast({ ...gale, boat: 'none', overboard: 3 }), /three hands overboard.*any finger/);
+});
+test('a boat in a full storm takes long enough to sink that it can be rescued', () => {
+  const b = launch(); let t = 0; while (b.state === 'sailing' && t < 200) { t += 1 / 60; stepBoat(b, { beam: 0.25 * Math.sin(t * 5), keel: 0, chop: 0.75 + 0.35 * Math.sin(t * 3), rain: 1 }, 1 / 60); }
+  assert.ok(t > 18 && t < 60, `sank after ${t.toFixed(1)} s`);
+});

@@ -27,18 +27,30 @@ export const PATCH = {
 const ECHO = { pop: [.75, .32], depot: [.75, .56] }; // in beats, feedback
 const caches = new Map(); // instrument buffers live across contexts of one sample rate
 const buffers = new Map(), SR = 32000;
-export function sample(ctx, gen, m) { const un = UNPITCHED.has(gen), base = un ? 60 : gen === 'before' || /gong|metal|tick/.test(gen) ? m : Math.round(m / 3) * 3, k = gen + base.toFixed(2); let b = buffers.get(k); if (!b) { const a = GEN[gen](SR, hz(base)); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x)); b = new AudioBuffer({ length: a.length, sampleRate: SR, numberOfChannels: 1 }); const c = b.getChannelData(0), n = Math.min(500, a.length); for (let i = 0; i < a.length; i++) c[i] = a[i] / p * (gen === 'before' ? Math.min(1, i / 9000) : 1) * (i > a.length - n ? (a.length - i) / n : 1); buffers.set(k, b); } return { b, rate: un ? 1 : 2 ** ((m - base) / 12) }; }
+const noteKey = (gen, m) => UNPITCHED.has(gen) ? 60 : gen === 'before' || /gong|metal|tick/.test(gen) ? m : Math.round(m / 3) * 3;
+export function sample(ctx, gen, m) { const un = UNPITCHED.has(gen), base = noteKey(gen, m), k = gen + base.toFixed(2); let b = buffers.get(k); if (!b) { const a = GEN[gen](SR, hz(base)); let p = 0; for (const x of a) p = Math.max(p, Math.abs(x)); b = new AudioBuffer({ length: a.length, sampleRate: SR, numberOfChannels: 1 }); const c = b.getChannelData(0), n = Math.min(500, a.length); for (let i = 0; i < a.length; i++) c[i] = a[i] / p * (gen === 'before' ? Math.min(1, i / 9000) : 1) * (i > a.length - n ? (a.length - i) / n : 1); buffers.set(k, b); } return { b, rate: un ? 1 : 2 ** ((m - base) / 12) }; }
+// Reverbs, static and struck notes cost 5 to 30 ms each to make. Everything here is made once, ahead of need, in idle moments: see Radio.warm.
+const halls = new Map(); function hall(id, sr, ch) { const k = id + sr + ch; let a = halls.get(k); if (!a) { const [secs, damp, pre] = PATCH[id].room; halls.set(k, a = room(sr, secs, damp, pre, 21 + ch)); } return a; }
+const airs = {}; function* airwaves() {
+  const n = SR * 5, r = rng(31), mk = f => { const b = new AudioBuffer({ length: n, sampleRate: SR }); f(b.getChannelData(0)); return b; };
+  if (!airs.hiss) { airs.hiss = mk(d => { let a = 0; for (let i = 0; i < n; i++) { const w = r() * 2 - 1; a += .5 * (w - a); d[i] = a * (.8 + .2 * Math.sin(i / n * Math.PI * 14)) * .8; } }); yield; }
+  if (!airs.dust) { airs.dust = mk(d => { let e = 0, l = 0; for (let i = 0; i < n; i++) { if (r() < .0009) e = (r() ** 3) * 1.4; e *= .975; l += .45 * ((r() * 2 - 1) * e - l); d[i] = l; } }); yield; }
+  if (!airs.far) { airs.far = mk(d => { let ph = 0, q = 0, k = 0; for (let i = 0; i < n; i++) { if (i % 1600 === 0) { q = 500 + Math.floor(r() * 5) * 130; k = r() < .55 ? 1 : 0; } ph += 2 * Math.PI * q / SR; d[i] = Math.sin(ph) * k * .5 * Math.sin(Math.PI * i / n) ** 6; } }); yield; }
+}
+/** Handing a reverb its room is the dearest call of all, so the radio keeps one per station and plugs it back in. */
+function reverb(ctx, id) { const cv = ctx.createConvolver(); cv.normalize = false; const L = hall(id, ctx.sampleRate, 0), R = hall(id, ctx.sampleRate, 1), b = ctx.createBuffer(2, L.length, ctx.sampleRate); b.copyToChannel(L, 0); b.copyToChannel(R, 1); cv.buffer = b; return cv; }
+const cold = (gen, m) => !buffers.has(gen + noteKey(gen, m).toFixed(2));
 const waves = new WeakMap(); const wave = (ctx, w) => { let m = waves.get(ctx); if (!m) waves.set(ctx, m = new Map()); if (!m.has(w)) m.set(w, ctx.createPeriodicWave(new Float32Array(w.length), Float32Array.from(w))); return m.get(w); };
 const curve = k => { const c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; c[i] = Math.tanh(x * k + .06 * (k - 1)) / Math.tanh(k); } const z = c[512]; for (let i = 0; i < 1025; i++) c[i] -= z; return c; };
 
 export class Transmitter {
-  constructor(ctx, id, dest) {
+  constructor(ctx, id, dest, cv = reverb(ctx, id)) {
     this.ctx = ctx; this.id = id; this.s = byId[id]; const P = this.P = PATCH[id], [hpf, lpf, drive, wow] = P.tone, G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
     this.live = new Set(); this.lfos = []; const lfo = (f, t = 'sine') => { const o = ctx.createOscillator(); o.type = t; o.frequency.value = f; o.start(); this.lfos.push(o); return o; };
     this.out = G(0, dest); this.am = ctx.createBiquadFilter(); this.am.type = 'lowpass'; this.am.frequency.value = lpf; this.am.Q.value = .4; this.lpf = lpf; this.am.connect(this.out);
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpf; hp.connect(this.am); const sh = ctx.createWaveShaper(); sh.curve = curve(drive); sh.connect(hp); const pre = G(P.trim * .5, sh);
     let head = pre; if (wow) { const d = ctx.createDelay(.05); d.delayTime.value = .012; const l = lfo(.55), g = G(.0011 * wow, d.delayTime); l.connect(g); const l2 = lfo(6.3), g2 = G(.00005 * wow, d.delayTime); l2.connect(g2); d.connect(pre); head = d; }
-    this.music = G(1, head); this.mouth = G(1, head); const cv = this.cv = ctx.createConvolver(); cv.normalize = false; if (P.room) { const sr = ctx.sampleRate, L = room(sr, P.room[0], P.room[1], P.room[2], 21), R = room(sr, P.room[0], P.room[1], P.room[2], 22), b = ctx.createBuffer(2, L.length, sr); b.copyToChannel(L, 0); b.copyToChannel(R, 1); cv.buffer = b; } const wet = G(.55, head); cv.connect(wet); this.duckWet = wet; this.send = G(1, cv);
+    this.music = G(1, head); this.mouth = G(1, head); this.cv = cv; const wet = G(.55, head); cv.connect(wet); this.duckWet = wet; this.send = G(1, cv);
     if (ECHO[id]) { const [bt, fb] = ECHO[id], d = ctx.createDelay(3); d.delayTime.value = bt * 60 / this.s.bpm; const f = G(fb), l = ctx.createBiquadFilter(); l.type = 'bandpass'; l.frequency.value = 1100; l.Q.value = .4; d.connect(l); l.connect(f); f.connect(d); l.connect(this.music); this.echo = d; const s = G(.25, this.send); l.connect(s); }
     this.inst = {}; for (const [n, I] of Object.entries(P.inst)) {
       const g = G(I.g), pan = ctx.createStereoPanner(); pan.pan.value = (I.pan ?? 0) * .6; let inn = g; if (I.form) { inn = G(1); for (const [f, q, a] of I.form) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q * .55; const k = G(a * 1.5, g); inn.connect(b); b.connect(k); } const dry = ctx.createBiquadFilter(); dry.type = 'lowpass'; dry.frequency.value = 340; inn.connect(dry); const k = G(.35, g); dry.connect(k); }
@@ -70,45 +82,64 @@ export class Transmitter {
     for (; phrase * L < to; phrase++) { const c = this.phrase?.p === phrase ? this.phrase : (this.phrase = { p: phrase, notes: s.compose(phrase).notes.slice().sort((a, b) => a.b - b.b) });
       for (const n of c.notes) { const at = phrase * L + n.b * spb, dur = n.d * spb; if (at >= to) break; if (at < from) { if (!join || at + dur < from + .15) continue; const gone = from - at; if (this.inst[n.i]?.I.gen !== 'gong' && dur - gone < .3) continue; this.play({ ...n, g: undefined, m: n.g && gone > dur * .5 ? n.g : n.m }, from - epoch + .02, dur - gone, gone); } else this.play(n, at - epoch, dur); } }
   }
-  silence() { for (const s of this.live) try { s.stop(); } catch { } for (const l of this.lfos) try { l.stop(); } catch { } this.out.disconnect(); this.dead = true; }
+  /** A struck note due before `to` that nobody has made yet, or null. */
+  missing(from, to) { const s = this.s, spb = 60 / s.bpm, L = s.len * spb, { phrase } = clock(s, from); if (this.phrase?.p !== phrase) this.phrase = { p: phrase, notes: s.compose(phrase).notes.slice().sort((a, b) => a.b - b.b) }; for (const n of this.phrase.notes) { const at = phrase * L + n.b * spb, g = this.inst[n.i]?.I.gen; if (at >= to) break; if (g && at >= from - (g === 'gong' ? 9 : 0) && cold(g, n.m)) return [g, n.m]; } return null; }
+  silence() { for (const s of this.live) try { s.stop(); } catch { } for (const l of this.lfos) try { l.stop(); } catch { } this.out.disconnect(); this.send.disconnect(); this.cv.disconnect(); this.dead = true; }
 }
 export const nodesFor = (ctx, id) => new Transmitter(ctx, id, ctx.destination);
 
 export class Radio {
-  constructor() { this.tx = {}; this.level = 0; this.mins = {}; this.said = {}; this.queue = []; this.lastIdent = {}; this.listeners = []; this.state = reception(0); this.vol = .7; this.toneV = .6; }
+  constructor() { this.tx = {}; this.cvs = {}; this.level = 0; this.mins = {}; this.said = {}; this.queue = []; this.lastIdent = {}; this.listeners = []; this.state = reception(0); this.vol = .7; this.toneV = .6; }
   on(f) { this.listeners.push(f); } emit(e) { for (const f of this.listeners) f(e); }
   start() {
     if (this.ctx) { this.ctx.resume?.(); return; } const C = window.AudioContext ?? window.webkitAudioContext; if (!C) return; const c = this.ctx = new C({ latencyHint: 'playback' }), G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, F = (type, f, q, g, to) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; b.connect(to); return b; };
-    this.sync(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 16; lim.attack.value = .002; lim.release.value = .12; const end = G(.92, c.destination); lim.connect(end); this.mute = G(1, lim); this.an = c.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = .6; this.data = new Float32Array(1024);
+    this.sync(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 16; lim.attack.value = .002; lim.release.value = .12; const end = this.end = G(.92, c.destination); lim.connect(end); this.mute = G(1, lim); this.an = c.createAnalyser(); this.an.fftSize = 1024; this.an.smoothingTimeConstant = .6; this.data = new Float32Array(1024);
     this.master = G(this.vol, this.mute); const comp = c.createDynamicsCompressor(); comp.threshold.value = -17; comp.ratio.value = 2.6; comp.attack.value = .012; comp.release.value = .22; comp.connect(this.master); comp.connect(this.an);
     // a paper cone in a ceramic body
     this.toneF = F('lowpass', 5000, .5, 0, comp); const body = F('highpass', 68, .6, 0, F('peaking', 230, 1, 2.5, F('peaking', 2300, .9, 2, F('peaking', 520, 1.4, -2, this.toneF)))); this.bus = G(.95, body); this.stBus = G(1, body);
-    this.makeStatic(G, F); this.setTone(this.toneV); if (!this.timer) this.timer = setInterval(() => this.tick(), 70); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.tick(); });
+    this.makeStatic(G, F); this.setTone(this.toneV); if (!this.timer) this.timer = setInterval(() => this.tick(), 70); document.addEventListener('visibilitychange', () => { this.tick(); this.duck(document.hidden); });
   }
   sync() { this.epoch = Date.now() / 1000 - this.ctx.currentTime; }
   makeStatic(G, F) {
-    const c = this.ctx, n = SR * 5, r = rng(31), mk = f => { const b = new AudioBuffer({ length: n, sampleRate: SR }), d = b.getChannelData(0); f(d); return b; }, loop = (b, to) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(to); s.start(0, Math.random() * 4); };
-    this.hiss = F('bandpass', 1700, .35, 0, this.hissG = G(0, this.stBus)); loop(mk(d => { let a = 0; for (let i = 0; i < n; i++) { const w = r() * 2 - 1; a += .5 * (w - a); d[i] = a * (.8 + .2 * Math.sin(i / n * Math.PI * 14)) * .8; } }), this.hiss);
-    this.dust = G(0, this.stBus); loop(mk(d => { let e = 0, l = 0; for (let i = 0; i < n; i++) { if (r() < .0009) e = (r() ** 3) * 1.4; e *= .975; l += .45 * ((r() * 2 - 1) * e - l); d[i] = l; } }), F('highpass', 500, .4, 0, this.dust));
-    this.far = G(0, this.stBus); loop(mk(d => { let ph = 0, q = 0, k = 0; for (let i = 0; i < n; i++) { if (i % 1600 === 0) { q = 500 + Math.floor(r() * 5) * 130; k = r() < .55 ? 1 : 0; } ph += 2 * Math.PI * q / SR; d[i] = Math.sin(ph) * k * .5 * Math.sin(Math.PI * i / n) ** 6; } }), F('bandpass', 900, 2, 0, this.far));
+    const c = this.ctx, loop = (b, to) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(to); s.start(0, Math.random() * 4); }; for (const _ of airwaves());
+    this.hiss = F('bandpass', 1700, .35, 0, this.hissG = G(0, this.stBus)); loop(airs.hiss, this.hiss);
+    this.dust = G(0, this.stBus); loop(airs.dust, F('highpass', 500, .4, 0, this.dust));
+    this.far = G(0, this.stBus); loop(airs.far, F('bandpass', 900, 2, 0, this.far));
     this.wh = c.createOscillator(); this.wh.frequency.value = 400; this.whG = G(0, this.stBus); this.wh.connect(this.whG); this.wh.start();
   }
+  /** Make sounds before they are wanted, nearest station first, a few milliseconds at a time. Never stops: phrases change. */
+  warm(pos) {
+    this.at = pos; if (this.warming) return; this.warming = true; const self = this; const prep = function* () {
+      yield* airwaves(); for (; ;) {
+        const done = new Set(); while (done.size < STATIONS.length) {
+          const s = STATIONS.filter(q => !done.has(q.id)).reduce((a, q) => Math.abs(q.at - self.at) < Math.abs(a.at - self.at) ? q : a); done.add(s.id); const P = PATCH[s.id], sr = self.ctx?.sampleRate ?? 48000;
+          if (self.ctx || done.size < 4) for (const ch of [0, 1]) if (!halls.has(s.id + sr + ch)) { hall(s.id, sr, ch); yield; } if (self.ctx && !self.cvs[s.id]) { self.cvs[s.id] = reverb(self.ctx, s.id); yield; }
+          const { phrase } = clock(s, Date.now() / 1000); for (const p of [phrase, phrase + 1]) { const notes = s.compose(p).notes; yield; for (const n of notes) { const g = P.inst[n.i]?.gen; if (g && cold(g, n.m)) { sample(null, g, n.m); yield; } } }
+          if (s.id === 'light') for (const n of lightNumbers(phrase)) if (!caches.has('d' + n.word)) yield* this.spell(n);
+        } for (const [g, m] of [['chop', 60], ['rim', 60], ['ding', 88]]) if (cold(g, m)) { sample(null, g, m); yield; } yield 3000;
+      }
+    }.call(this);
+    const go = () => { const t0 = performance.now(); let w = 0; do w = prep.next().value ?? 0; while (!w && performance.now() - t0 < 5); setTimeout(() => window.requestIdleCallback ? requestIdleCallback(go, { timeout: 90 }) : go(), w || 24); }; setTimeout(go, 250);
+  }
+  *spell(n) { const g = speaking(n.word + ',', { ...SCRIPTS.light.who, pitch: 104 + (n.m - 76) * .8 }, 16000, 3); let r; while (!(r = g.next()).done) yield; const b = new AudioBuffer({ length: r.value.data.length, sampleRate: 16000 }); b.copyToChannel(r.value.data, 0); caches.set('d' + n.word, b); }
   setVol(v) { this.vol = v; this.master?.gain.setTargetAtTime(v < .02 ? 0 : v ** 1.7 * 1.25, this.ctx.currentTime, .03); }
   setTone(v) { this.toneV = v; this.toneF?.frequency.setTargetAtTime(700 * 2 ** (v * 3.9), this.ctx.currentTime, .05); }
+  /** In another tab a radio may go on playing quietly in the next room. Plain static may not. */
+  duck(on) { this.end?.gain.setTargetAtTime(!on ? .92 : this.state.best && this.state.g[this.state.best] > .4 ? .3 : 0, this.ctx.currentTime, on ? .5 : .15); }
   setMute(m) { this.muted = m; this.mute?.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, .03); }
   /** Called every frame with the dial. speed roughens the static while the needle is moving. */
   tune(pos, env, speed = 0) {
-    const s = this.state = reception(pos, env); if (!this.ctx) return s; const t = this.ctx.currentTime, set = (p, v, k = .05) => p.setTargetAtTime(v, t, k);
+    const s = this.state = reception(pos, env); this.at = pos; let opened = false; if (!this.ctx) return s; const t = this.ctx.currentTime, set = (p, v, k = .05) => p.setTargetAtTime(v, t, k);
     set(this.hissG.gain, .19 * s.static * (1 + Math.min(1, speed * .12))); set(this.hiss.frequency, 1300 + 900 * Math.sin(pos * 2.1) + Math.min(1500, speed * 160)); set(this.dust.gain, .1 + .75 * s.static); set(this.far.gain, .13 * s.static * (Math.sin(pos * 1.7) > .5 ? 1 : 0), .2); set(this.wh.frequency, s.whistle.hz, .02); set(this.whG.gain, .022 * s.whistle.g + .012 * s.whistle.g * Math.min(1, speed * .3), .04);
-    for (const id in s.g) { const g = s.g[id]; let x = this.tx[id]; if (g > .012 && !x) x = this.open(id); if (x) { set(x.out.gain, (g ** 1.25) * (x.fade ?? 1), .05); set(x.am.frequency, Math.max(700, x.lpf * (.18 + .82 * g * g)), .06); if (g > .012) x.quiet = 0; } }
+    for (const id in s.g) { const g = s.g[id]; let x = this.tx[id]; if (g > .012 && !x && !opened) { x = this.open(id); opened = true; } if (x) { set(x.out.gain, (g ** 1.25) * (x.fade ?? 1), .05); set(x.am.frequency, Math.max(700, x.lpf * (.18 + .82 * g * g)), .06); if (g > .012) x.quiet = 0; } }
     return s;
   }
-  open(id) { const x = this.tx[id] = new Transmitter(this.ctx, id, this.bus); x.upto = null; return x; }
+  open(id) { const x = this.tx[id] = new Transmitter(this.ctx, id, this.bus, this.cvs[id] ??= reverb(this.ctx, id)); x.upto = null; return x; }
   tick() {
     const c = this.ctx; if (!c || c.state !== 'running') return; const drift = Date.now() / 1000 - c.currentTime - this.epoch; if (Math.abs(drift) > .4) { this.sync(); for (const id in this.tx) { this.tx[id].silence(); delete this.tx[id]; } }
     const now = c.currentTime + this.epoch, ahead = document.hidden ? 1.6 : .35;
-    for (const id in this.tx) { const x = this.tx[id], g = this.state.g[id]; if (g <= .012) { x.quiet = (x.quiet || now); if (now - x.quiet > 1.2) { x.silence(); delete this.tx[id]; if (this.talk?.id === id) this.talk = null; } continue; }
-      if (x.upto == null) { x.fill(now + .06, now + ahead, this.epoch, true); x.upto = now + ahead; } else if (now + ahead > x.upto) { const from = Math.max(x.upto, now); x.fill(from, now + ahead, this.epoch); x.upto = now + ahead; } }
+    let joined = false; for (const id in this.tx) { const x = this.tx[id], g = this.state.g[id]; if (g <= .012) { x.quiet = (x.quiet || now); if (now - x.quiet > 1.2) { x.silence(); delete this.tx[id]; if (this.talk?.id === id) this.talk = null; } continue; }
+      if (x.upto == null) { if (joined) continue; joined = true; const m = x.missing(now, now + ahead); if (m) { sample(c, ...m); continue; } x.fill(now + .06, now + ahead, this.epoch, true); x.upto = now + ahead; } else if (now + ahead > x.upto) { const from = Math.max(x.upto, now); x.fill(from, now + ahead, this.epoch); x.upto = now + ahead; } }
     this.announce(now); if (this.job) { const t0 = performance.now(); let r; do r = this.job.gen.next(); while (!r.done && performance.now() - t0 < 14); if (r.done) { const j = this.job; this.job = null; this.air(j, r.value); } }
   }
   announce(now) {
@@ -119,7 +150,7 @@ export class Radio {
     if (!e || now - e.t > 240) { const l = SCRIPTS[id].ident; this.lastIdent[id] = { t: now, n: (e?.n ?? -1) + 1, p: k.phrase }; this.say(id, l[((e?.n ?? -1) + 1) % l.length], 'ident'); return; }
     if (e.p === k.phrase || k.beat < s.beats * .5 || k.beat > s.len * .6) return; e.p = k.phrase; const line = lineFor(id, k.phrase, new Date(now * 1000), this.mins[id] ?? 0, this.said[id] ??= new Set()); if (line) this.say(id, line.text, line.stay ? 'stay' : 'show');
   }
-  digit(id, n, at) { const who = { ...SCRIPTS.light.who, pitch: 104 + (n.m - 76) * .8 }, x = this.tx.light; if (!x) return; const k = 'd' + n.word; let b = caches.get(k); if (!b) { const g = speaking(n.word + ',', who, 16000, 3); let r; do r = g.next(); while (!r.done); b = new AudioBuffer({ length: r.value.data.length, sampleRate: 16000 }); b.copyToChannel(r.value.data, 0); caches.set(k, b); } const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = .5; s.connect(g); g.connect(x.mouth); g.connect(x.send); s.start(Math.max(at, this.ctx.currentTime + .02)); this.emit({ type: 'digit', id, word: n.word }); }
+  digit(id, n, at) { const x = this.tx.light; if (!x) return; const k = 'd' + n.word; if (!caches.has(k)) for (const _ of this.spell(n)); const b = caches.get(k); const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = .5; s.connect(g); g.connect(x.mouth); g.connect(x.send); s.start(Math.max(at, this.ctx.currentTime + .02)); this.emit({ type: 'digit', id, word: n.word }); }
   say(id, text, kind) { this.job = { id, text, kind, gen: speaking(text, SCRIPTS[id].who, 16000, text.length) }; }
   air(j, v) {
     const x = this.tx[j.id]; if (!x) return; const c = this.ctx, t = c.currentTime + .08, b = new AudioBuffer({ length: v.data.length, sampleRate: v.sr }); b.copyToChannel(v.data, 0); const s = c.createBufferSource(), g = c.createGain(), who = SCRIPTS[j.id].who; s.buffer = b; g.gain.value = .62 * 1.4 / PATCH[j.id].trim * (who.breath > .4 ? 1.25 : 1); s.connect(g); g.connect(x.mouth); const w = c.createGain(); w.gain.value = who.wet ? .9 : .16; g.connect(w); w.connect(x.send); if (who.echo && x.echo) { const e = c.createGain(); e.gain.value = .3; g.connect(e); e.connect(x.echo); }

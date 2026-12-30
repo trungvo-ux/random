@@ -47,18 +47,22 @@ export class Renderer {
     const com = { eye: this.eye, L: LIGHT, dim: s.dim, T: s.T, flash: s.flash, flashP: s.flashP, blob: s.blob, sp0: s.sp0, sp1: s.sp1, spW: s.spW, uNoise: this.t.uNoise, VP: this.VP };
     const Rt = cupR(s.level), tx = { ...this.t, tLeaf: this.leafT.tex, tCau: this.cauT.tex, wet: s.wet }, top = CUPY + s.level;
     const item = d => { p.obj.set({ Mo: d.m, mat: d.mat, col: d.col || [1, 1, 1, 0.05], par: d.par || [0, 0, 0, 0] }); const m = this.mesh[d.mesh]; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); };
-    com.winK = 1; p.obj.use({ ...com, ...tx, under: [0, 0, 0, 0] }); for (const d of list) if (!d.wet || !d.sunk) item(d);
+    // nearest first, so that whatever the tea, the saucer and the hem of the page cover is never shaded
+    const LATE = { cupIn: 1, saucerTop: 2, saucer: 2, plate: 2, cloth: 3 }, late = list.filter(d => LATE[d.mesh]).sort((a, b) => LATE[a.mesh] - LATE[b.mesh]), solid = l => { p.obj.use({ ...com, ...tx, winK: 1, under: [0, 0, 0, 0] }); for (const d of l) item(d); };
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, Math.floor((this.k.off * this.h - 2) / this.h * gl.drawingBufferHeight)), gl.drawingBufferWidth, gl.drawingBufferHeight);
+    solid(list.filter(d => !LATE[d.mesh]));
     if (s.level > 0.012) {
       const inv = M.inv(s.cup); const e = M.apply(inv, this.eye).slice(0, 3);
       p.tea.use({ ...com, ...tx, winK: 2.9, Mo: s.cup, eyeC: e, LC: LIGHT, level: s.level, slope: s.slope, Rt, storm: s.storm, temp: s.temp, strength: s.strength, tSurf: tex.surf, tDye: tex.dye, tVel: tex.vel });
       gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       const m = this.mesh.tea; gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); gl.stencilFunc(gl.EQUAL, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
       // what is under the surface, seen through it
-      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.GREATER); gl.depthMask(false); p.obj.use({ ...com, ...tx, under: [1, top, Rt, 3.2 + s.cloudy * 9] }); for (const d of list) if (d.wet) item(d); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.GREATER); gl.depthMask(false); p.obj.use({ ...com, ...tx, winK: 1, under: [1, top, Rt, 3.2 + s.cloudy * 9] }); for (const d of list) if (d.wet) item(d); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST);
     }
+    solid(late);
     if (this.ribN) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, this.ribB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ribA, 0, this.ribN * 9); p.rib.use({ VP: this.VP }); gl.bindVertexArray(this.ribV); gl.drawArrays(gl.TRIANGLES, 0, this.ribN); this.ribN = 0; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (s.steam + s.storm > 0.02 && this.zoom < 0.95) { p.stm.use({ ...com, steam: s.steam * (1 - this.zoom), storm: s.storm * (1 - this.zoom), spin: s.spin, ang: s.ang, puff: s.puff, drift: s.drift }); const m = this.mesh.disc; gl.bindVertexArray(m.vao); [[1.45, 1.36, 0], [1.8, 1.48, 1], [2.15, 1.58, 2]].map(([y, r, i]) => [y, r, (y - 0.97) * (0.62 * Math.min(1, s.storm * 1.4)) - 0.12, i]).forEach(l => { p.stm.set({ lay: l }); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }); }
-    gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.bindVertexArray(null);
   }
 }

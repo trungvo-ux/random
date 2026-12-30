@@ -21,8 +21,9 @@ export function stepBoat(b, env, dt) {
     b.heelV += dt * (62 * righting(b.heel, b.water) + drive - 5.5 * b.heelV);
     b.heel += dt * b.heelV;
     b.pitchV += dt * (90 * (Math.atan(env.keel) - b.pitch) - 9 * b.pitchV); b.pitch += dt * b.pitchV;
+    // Tuned so a full storm takes about twenty seconds to fill it: long enough to notice and to do something.
     // gunwales go under past about 35 degrees; chop and rain come in over the top; the crew bail a little
-    const over = Math.max(0, Math.abs(b.heel) - 0.6) * 0.9 + Math.max(0, env.chop - 0.3) * 0.28 + (env.rain || 0) * 0.012;
+    const over = Math.max(0, Math.abs(b.heel) - 0.6) * 0.6 + Math.max(0, env.chop - 0.3) * 0.13 + (env.rain || 0) * 0.008;
     b.water = clamp(b.water + dt * (over - 0.022 * (b.water > 0 ? 1 : 0)));
     b.paper = clamp(b.paper - dt * (0.0006 + 0.012 * b.water));
     if (Math.abs(b.heel) > vanishing(b.water) + 0.12) b.state = 'capsized';

@@ -13,6 +13,7 @@
 <main>
   <h1>Unravel</h1>
   <p id="bare" aria-hidden="true">That was all of it.</p>
+  <button id="again" type="button" hidden>Knit it again</button>
   <canvas id="knit" aria-hidden="true"></canvas>
   <div class="needle" id="n1" aria-hidden="true"><i></i></div><div class="needle" id="n2" aria-hidden="true"><i></i></div>
   <button id="end" type="button" aria-label="Loose end. Hold Enter or the down arrow to unravel, the up arrow to knit back."><span id="tag" aria-hidden="true">pull</span></button>
@@ -21,7 +22,7 @@
     <form id="label" autocomplete="off">
       <button id="flip" type="button" aria-label="Turn the label over and write underneath" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg></button>
       <label for="say" id="sayname">On top</label>
-      <input id="say" type="text" maxlength="260" spellcheck="false" autocapitalize="characters" enterkeyhint="done">
+      <input id="say" type="text" maxlength="260" spellcheck="false" autocapitalize="characters" enterkeyhint="done"><i id="caret" aria-hidden="true" hidden></i>
       <button id="copy" type="button">Copy</button>
     </form>
     <div id="note" hidden><label for="code">Pattern copied. Pasting it into a label knits both layers.</label><input id="code" readonly type="text"></div>

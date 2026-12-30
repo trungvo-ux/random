@@ -7,6 +7,7 @@ main { position: fixed; inset: 0; overflow: hidden; }
 #hand { inset: 12px; }
 #hot button:focus-visible, #hand:focus-visible { outline: 4px solid #0B3A4A; outline-offset: 2px; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; }
 #hand:focus-visible { box-shadow: none; outline-width: 3px; }
+body:not(.kb) #hand { outline: none; } /* it takes focus by itself, so a mouse should not see a ring */
 #mute, #drop { position: absolute; top: max(10px, env(safe-area-inset-top)); height: 44px; min-width: 44px; border: 0; border-radius: 22px; background: #0B3A4A; color: #fff; cursor: pointer; font: 600 18px "Barlow Condensed", "Arial Narrow", sans-serif; }
 #mute { right: 10px; width: 44px; padding: 10px; } #mute svg { display: block; width: 24px; height: 24px; }
 #mute .off, #mute[aria-pressed=true] .on { display: none; } #mute[aria-pressed=true] .off { display: inline; }

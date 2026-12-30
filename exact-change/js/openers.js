@@ -30,7 +30,7 @@ export function makeOpener(spec) {
   };
   o.up = () => { o.held = false; grab = null; };
   // One key press worth of opening.
-  o.nudge = () => { if (spec.kind === 'shake') { o.shakeX = o.shakeX > 0 ? -22 : 22; } if (spec.kind === 'rub') for (let i = 0; i < 6; i++) spots.push([Math.random() * 56 - 28, Math.random() * 74 - 41]); set(o.p + (spec.kind === 'press' ? .22 : .125)); o.nudged = 1; };
+  o.nudge = () => { if (spec.kind === 'shake') { o.shakeX = o.shakeX > 0 ? -22 : 22; } if (spec.kind === 'rub') for (let i = 0; i < 6; i++) spots.push([Math.random() * 56 - 28, Math.random() * 82 - 41]); set(o.p + (spec.kind === 'press' ? .22 : .125)); o.nudged = 1; };
   o.step = dt => { if (spec.kind === 'press' && !o.done) { if (o.held) set(o.p + dt / spec.secs); else if (!o.nudged) set(Math.max(0, o.p - dt * .8)); }
     if (!o.held && !o.done && (spec.back && o.p < .8 || spec.kind === 'pull') && !o.nudged) set(o.p * (1 - dt * 7) < .004 ? 0 : o.p * (1 - dt * 7)); o.shakeX *= 1 - dt * 9; s.to = o.p; o.show = o.done ? 1 : clamp(s.step(dt), 0, .995); };
   o.spots = spots; return o;
