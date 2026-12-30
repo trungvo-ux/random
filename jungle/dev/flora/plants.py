@@ -49,7 +49,7 @@ def palmlet(q, seed, n=9, L=1.15, y=.0):
     r = np.random.default_rng(seed); M = Mesh()
     for i in range(n if q < 2 else 6): az = i * 2.4 + r.normal() * .25; age = (i * .618) % 1; palm_frond(M, r, q, V(np.sin(az) * .03, y, np.cos(az) * .03), az, 1.35 - .55 * (1 - age), L * (.75 + .4 * r.random()), 1.3 * (1.15 - .5 * age), np.clip(.45 + .3 * (age - .5) + r.normal() * .1, 0, 1), pairs=20, roll=r.normal() * .2)
     return M
-def leafy(M, r, q, P, names, ll, gap, sway, hue=.5, rad=.004, ao=(.5, 1), droop=.5, spread=.95, step=None, whorl=2.4, keep=1., wmul=1., lcols=2, lsegs=(4, 2, 1), start=.15, stem='twig'):
+def leafy(M, r, q, P, names, ll, gap, sway, hue=.5, rad=.004, ao=(.5, 1), droop=.5, spread=.95, step=None, whorl=2.4, keep=1., wmul=1., lcols=2, lsegs=(3, 2, 1), start=.15, stem='twig'):
     """a twig with alternate leaves"""
     ln = np.linalg.norm(np.diff(P, axis=0), axis=1).sum(); s = np.linspace(0, 1, len(P)); tube(M, P, np.linspace(rad, rad * .45, len(P)), [5, 3, 3][q], rect=stem, vlen=.5, ao=ao, sway=sway, hue=.5) if rad and q < 2 else 0; n = max(2, int(ln / gap)); ph = r.random() * 6.28
     for k in range(n):
@@ -106,6 +106,12 @@ def curtain(q, seed, H=5., n=6, names=('glossy2', 'photo1'), ll=.12, W=1.1):   #
     for i in range([n, n, max(3, n // 2)][q]):
         k = [12, 7, 3][q]; h = H * (.45 + .6 * r.random()); s = np.linspace(0, 1, k + 1); o = V(r.normal() * W * .5, .2, r.normal() * W * .3); P = np.stack([o[0] + .10 * np.sin(s * 6 + i), o[1] - h * s, o[2] + .10 * np.cos(s * 5 + i * 2)], 1); lf = r.random() < .7; leafy(M, r, q, P, names, ll=ll * [1, 1.2, 2.2][q], gap=(.11 if lf else .5) * [1, 1.35, 3.4][q], sway=(.05, 1), rad=.006, start=.05, ao=(.7, 1), droop=.9, spread=1.2)
     return M
+def snag(q, seed, H=1.1):   # a sapling snapped by the crash: splintered stump, top hanging to the ground, leaves gone brown
+    r = np.random.default_rng(seed); M = Mesh(); k = [7, 4, 2][q]; P = arc(V(0, -.08, 0), .4, 1.42, H, .12, k); tube(M, P, np.linspace(.050, .038, k + 1), [9, 6, 4][q], rect='twig', vlen=.6, ao=(.8, 1)); top = P[-1]
+    for i in range([9, 6, 3][q]): a = i * 2.4; leaf(M, 'twig', arc(top + V(np.sin(a), 0, np.cos(a)) * .025, a, 1.35, .10 + .16 * r.random(), .3, 2), side(a), width=.022, cols=1, full=True, ao=(.9, 1), flut=(0, 0), hue=1.)
+    Q = arc(top, 1.2, -.12, 2.5, .62, [8, 5, 3][q], .6); Q[:, 1] = np.maximum(Q[:, 1], .05); tube(M, Q, np.linspace(.036, .010, len(Q)), [7, 5, 3][q], rect='twig', vlen=.6, ao=(.9, .9))
+    for i in range(8): t = .3 + .09 * i; s = np.linspace(0, 1, len(Q)); b = np.array([np.interp(t, s, Q[:, c]) for c in range(3)]); leafy(M, r, q, arc(b, 1.2 + r.normal() * 1.1, .3 + r.normal() * .2, .7, .9, [4, 3, 1][q]), ('dry2', 'glossy3', 'dry3', 'dry1'), ll=.2 * [1, 1.2, 2][q], gap=.09 * [1, 1.6, 3][q], sway=(0, .3), rad=.006, droop=.9)
+    return M
 def lods(f, *a, **k): return [f(q, *a, **k) for q in range(3)]
 def library():
     L = {}; 
@@ -115,15 +121,18 @@ def library():
     for i in range(2): L[f'alocasia{i}'] = lods(alocasia, 31 + i, n=(8, 7)[i], H=(1.05, .7)[i])
     L['philo0'] = lods(alocasia, 37, n=10, H=.8, name='monstera', wide=.82)
     for i in range(2): L[f'palmlet{i}'] = lods(palmlet, 41 + i, n=(9, 7)[i], L=(1.35, .9)[i])
+    L['snag0'] = lods(snag, 131)
     L['shrub0'] = lods(shrub, 51); L['shrub1'] = lods(shrub, 52, names=('glossy3', 'lance'), ll=.22, gap=.066, H=1.4); L['shrub2'] = lods(shrub, 53, names=('photo1', 'photo2'), ll=.12, gap=.045, H=.9, n=10)
-    L['thick0'] = lods(shrub, 55, n=13, H=1.75, names=('glossy1', 'glossy2', 'glossy3'), ll=.24, gap=.085, wide=.75)
+    L['thick0'] = lods(shrub, 55, n=13, H=1.75, names=('glossy1', 'glossy2', 'glossy3'), ll=.26, gap=.105, wide=.75)
     L['seedling0'] = lods(seedling, 61); L['seedling1'] = lods(seedling, 62, name='glossy1', H=.3, ll=.17); L['seedling2'] = lods(seedling, 64, name='lance', H=.5, ll=.24, n=12)
     L['grass0'] = lods(grass, 71); L['grass1'] = lods(grass, 72, n=26, H=.8, name='strap', w=.024, spread=.8)
     L['bromel0'] = lods(bromeliad, 81); L['epi0'] = lods(bromeliad, 82, tilt=.9, L=.42); L['epifern'] = [Mesh().xf(m, rx(.95)) for m in lods(fern, 9, ln=.55, nf=11, el=.95)]
     L['creeper0'] = lods(creeper, 91); L['creeper1'] = lods(creeper, 92, names=('photo1', 'young'), ll=.055, n=110)
     L['litter0'] = lods(litter, 95); L['litter1'] = lods(litter, 96, n=30, R=.7)
-    for i in range(3): L[f'sapling{i}'] = lods(sapling, 101 + i, H=(4.4, 3.0, 6.2)[i], nb=(18, 15, 18)[i], names=(('glossy1', 'glossy3'), ('glossy2',), ('photo1', 'photo2', 'glossy3'))[i], ll=(.25, .23, .22)[i])
+    for i in (0, 2): L[f'sapling{i}'] = lods(sapling, 101 + i, H=(4.4, 3.0, 6.2)[i], nb=(18, 15, 18)[i], names=(('glossy1', 'glossy3'), ('glossy2',), ('photo1', 'photo2', 'glossy3'))[i], ll=(.25, .23, .22)[i])
     L['climb0'] = lods(climber, 111); L['climb1'] = lods(climber, 112, name='glossy2', n=16, H=1.4); L['climb2'] = lods(climber, 113, name='alocasia', n=9)
     L['curtain0'] = lods(curtain, 121); L['curtain1'] = lods(curtain, 122, H=3.2, n=8, names=('photo2', 'young'), ll=.09)
+    for n in L:                              # further away these become leafy branch cards (trees.py)
+        if n[:-1] in ('sapling', 'shrub', 'thick', 'curtain'): L[n] = L[n][:1]
     return L
 if __name__ == '__main__': pack(library(), OUT + 'plants')

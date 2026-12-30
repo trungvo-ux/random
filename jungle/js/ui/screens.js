@@ -13,7 +13,7 @@ export function createScreens(root, { settings = createSettings(), onStart = () 
   const api = { settings, onStart, onResume, onRestart, onQuit, onSettings, onSound }; let now = null, ready = false, prog = [0, 0], raf = 0, stopFx = null;
   root.innerHTML = `
   <section class="screen title" aria-label="Hold Still" hidden><div class="eyes" aria-hidden="true"></div><span class="hush" aria-hidden="true"><b></b></span>
-    <div class="title-words"><h1><span>Hold</span><span>Still</span></h1><p class="sub">Your plane is in a tree. The boat is on the river, missing three parts. Eight animals can hear you walk.</p>
+    <div class="title-words"><h1><span>Hold</span><span>Still</span></h1><p class="sub">Your plane is down. The boat is on the river, missing three parts. Eight animals can hear you walk.</p>
       <div class="go"><button type="button" class="big start"><span class="start-fill"></span><span class="start-text">Go in</span></button>${seg('difficulty', 'They are', [['Explorer', 'a bit deaf'], ['Stalked', 'not deaf']], settings.difficulty)}</div></div>
     <div class="title-side"><div class="controls"></div><button type="button" class="plain open-settings">Settings</button></div></section>
   <section class="screen pause" role="dialog" aria-modal="true" aria-label="Paused" hidden><div class="pause-in"><h2>Hold that<br>thought</h2><p class="pause-note"></p><div class="row"><button type="button" class="big resume">Back in</button><button type="button" class="plain restart">From the last part</button><button type="button" class="plain quit">Leave</button></div><div class="controls"></div>${settingsHTML(settings)}</div></section>

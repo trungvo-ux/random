@@ -48,9 +48,9 @@ export async function createGround(ctx) {
         vec3 col=la.rgb*b.x*.78+mo.rgb*b.y*.8+di.rgb*b.z*.9; vec3 nn=lN*b.x*1.0+nxy(mnn)*b.y*.9+nxy(dnn)*b.z*1.35; float h=lh*b.x+mnn.b*b.y+dnn.b*b.z;
         float wet=jgP[5].y; float cav=smoothstep(.0,.55,h);
         // water fills the low parts of trail and mud
-        float hollow=smoothstep(.76-.12*wet,.93-.1*wet,s.b*.75+(1.-n1)*.38)*b.z*clamp(1.2-slope*14.,0.,1.); gPud=smoothstep(.42,.60,hollow+(.5-dnn.b)*.55)*step(.03,vGW.y); float soak=clamp(max(gPud,max(hollow*.8,damp*.85))+wet*.35,0.,1.);
+        float hollow=smoothstep(.84-.12*wet,1.02-.1*wet,s.b*.75+(1.-n1)*.38+(n3-.5)*.10)*b.z*clamp(1.2-slope*14.,0.,1.); gPud=smoothstep(.40,.95,hollow+(.5-dnn.b)*.7)*step(.03,vGW.y); float soak=clamp(max(gPud,max(hollow*.8,damp*.85))+wet*.35,0.,1.);
         col*=mix(1.,.52,soak*.85); nn*=mix(1.,.72,soak*b.z); gRough=mix(mix(.62,.86,b.y),.55,b.z); gRough=mix(gRough,.24,soak*b.z*.9); gRough=mix(gRough,gRough*.74,wet*b.x); gRough+=(.5-h)*.25;
-        nn=mix(nn,vec3(0.),gPud); if(gPud>.02&&jgP[5].z>.02){ vec2 r=ripple(w,jgP[5].x)*jgP[5].z*.25*near; nn+=vec3(r.x,0.,r.y)*gPud; } gRough=mix(clamp(gRough,.14,1.),.045,gPud); col=mix(col,col*.55+vec3(.004,.0035,.002),gPud);
+        nn=mix(nn,vec3(0.),gPud); if(gPud>.02&&jgP[5].z>.02){ vec2 r=ripple(w,jgP[5].x)*jgP[5].z*.25*near; nn+=vec3(r.x,0.,r.y)*gPud; } gRough=mix(clamp(gRough,.14,1.),.045,gPud); col=mix(col,col*.38+vec3(.006,.0042,.002),gPud);
         ${big ? 'if(vGW.y<-.02){ vec2 c=w*1.7; float t=jgP[5].x; for(int i=0;i<3;i++) c+=vec2(sin(c.y*1.3+t*.9),cos(c.x*1.2-t*.7))*.6; col*=1.+1.6*pow(abs(sin(c.x)*sin(c.y)),6.)*smoothstep(-1.2,-.05,vGW.y); }' : ''}
         gAO=mix(.34+.66*cav,.8,max(gPud,smoothstep(12.,40.,dist)*.6))*mix(.45,1.,s.a); col*=mix(.8,1.,s.a);
         // soft contact shade under the bodies that walk here
@@ -58,7 +58,7 @@ export async function createGround(ctx) {
         gNorm=normalize(mix(vGN,vec3(0.,1.,0.),gPud)+nn*mix(1.,.6,smoothstep(8.,40.,dist))); diffuseColor.rgb=col; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNorm,0.)).xyz);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO*.42*(1.-gPud); if(gPud>.01){ vec3 V=normalize(cameraPosition-vGW); float F=.02+.98*pow(1.-max(dot(V,gNorm),0.),5.); totalEmissiveRadiance+=jgSkyRefl(vGW,reflect(-V,gNorm))*F*gPud; } reflectedLight.directDiffuse*=mix(.7,1.,gAO); reflectedLight.directSpecular*=mix(.35*gAO,1.,gPud);'); };
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO*.42*(1.-gPud); if(gPud>.01){ vec3 V=normalize(cameraPosition-vGW); float F=min(.02+.98*pow(1.-max(dot(V,gNorm),0.),5.),.55); totalEmissiveRadiance+=jgSkyRefl(vGW,reflect(-V,gNorm))*F*gPud; } reflectedLight.directDiffuse*=mix(.7,1.,gAO); reflectedLight.directSpecular*=mix(.35*gAO,1.,gPud);'); };
   mat.customProgramCacheKey = () => 'jungle-ground' + big;
 
   // --- terrain chunks. Skirts hide the hairline gaps between levels.

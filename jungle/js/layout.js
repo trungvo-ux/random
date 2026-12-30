@@ -92,6 +92,9 @@ export function createLayout(seed = 7) {
       const u = undergrowthAt(x, z), top = .35 + u * 1.5; if (y < g + top) t *= Math.pow(1 - u * .62, d / n); if (t < .02) return 0; }
     return t; }
 
+  // Things people left behind arrive with their own circles once the scene is built (before a game is created).
+  const props = []; function addSolids(list) { for (const o of list) { const s = { kind: 'prop', h: 1, ...o }; props.push(s); solid.add(s); } }
+
   // Beats: loops the animals walk when nothing is bothering them.
   const loop = (cx, cz, r, n = 7) => Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, q = r * (.7 + .5 * R()); let p = { x: clamp(cx + Math.cos(a) * q, -HALF + 8, HALF - 8), z: clamp(cz + Math.sin(a) * q, -HALF + 8, HALF - 8) }; for (let k = 0; k < 20 && riverDist(p.x, p.z) < riverWidth(p.x, p.z) + 4; k++) p = { x: p.x + (cx - p.x) * .15, z: p.z + (cz - p.z) * .15 }; return collide(p.x, p.z, .6); });
   const along = (i0, i1) => river.slice(i0, i1).map(p => ({ x: p.x, z: p.z }));
@@ -100,5 +103,5 @@ export function createLayout(seed = 7) {
     { species: 'panther', beat: loop(28, 84, 32, 8) }, { species: 'panther', beat: loop(70, -82, 36, 8) },
     { species: 'caiman', beat: along(18, 34) }, { species: 'caiman', beat: along(50, 64) },
     { species: 'anaconda', beat: loop(22, -100, 17, 6) }, { species: 'anaconda', beat: loop(-34, -34, 15, 6) }];
-  return { seed, SIZE, HALF, WATER, river, trails, start, exit, camps, trees, rocks, logs, thickets, spawns, heightAt, waterDepthAt, surfaceAt, undergrowthAt, riverDist, riverWidth, trailDist, flatAt, near, collide, sight, noise: N };
+  return { props, addSolids, seed, SIZE, HALF, WATER, river, trails, start, exit, camps, trees, rocks, logs, thickets, spawns, heightAt, waterDepthAt, surfaceAt, undergrowthAt, riverDist, riverWidth, trailDist, flatAt, near, collide, sight, noise: N };
 }

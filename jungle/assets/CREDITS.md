@@ -25,6 +25,7 @@ Rebuild with `/opt/jungle/bl/bin/python`: `caiman_mesh.py`, then `caiman_build.p
 - `tex/litter_*`, `tex/moss_*`: baked in `dev/ground/bake_ground.py` from CC0 leaf photographs (Poly Haven `island_tree_01`, `shrub_01`, `shrub_02`, `jacaranda_tree`, `fern_02`; ambientCG `LeafSet012`), recoloured and piled in a height buffer. CC0.
 - `tex/dirt_*`: the same bake over Poly Haven `rock_05`. CC0.
 - `tex/rock_*`: Poly Haven `mossy_rock`, regraded. CC0.
+- `tex/backdrop`: far-forest silhouettes drawn in code (`dev/ground/bake_backdrop.py`).
 - `tex/wood_*`: Poly Haven `rough_wood`. CC0. `tex/alu_*`: ambientCG `Metal009` with added wear. CC0.
 - `tex/env.bin`: light from the CC0 `forest` panorama (npm package `@pmndrs/assets`, licence CC0-1.0), sun removed, tinted. `tex/gobo.webp`: canopy light mask baked from the CC0 leaves above.
 - `tex/skin_*`, `tex/canvas_*`, `tex/water_n`, `tex/tracks`: made in code for this game.

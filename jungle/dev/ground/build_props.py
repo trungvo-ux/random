@@ -58,14 +58,14 @@ def grid(fn,nu,nv,mat,tint=(1,1,1),uv=None,thick=0,drop=None,flip=False,tf=None)
 nz=lambda p,s,o=0: noise.fractal(Vector((p[0]*s+o,p[1]*s-o,p[2]*s+o*.7)),1,2,3)
 
 # ---------------------------------------------------------------- the aeroplane
-begin('plane'); WHITE=(.80,.78,.72); RED=(.42,.055,.035); BLK=(.05,.05,.055); 
+begin('plane'); WHITE=(.50,.49,.43); RED=(.20,.045,.030); BLK=(.05,.05,.055); 
 zs=[(3.15,.10,.12,.12,-.05),(3.0,.34,.30,.32,-.05),(2.6,.46,.40,.44,-.04),(2.0,.54,.44,.52,0),(1.55,.60,.50,.58,0),(1.15,.64,.86,.60,0),(.6,.66,.98,.62,0),(-.6,.66,.98,.62,0),(-1.5,.60,.84,.58,.02),(-2.5,.44,.60,.42,.08),(-3.6,.28,.42,.22,.16),(-4.8,.13,.28,.08,.24),(-5.3,.04,.14,.03,.30)]
 Z=np.array(zs)[::-1]
 def sec(z): return [np.interp(z,Z[:,0],Z[:,i]) for i in range(1,5)]
 def fus(u,v):
     z=3.15-8.45*u; w,ht,hb,yc=[np.mean([sec(np.clip(z+d,-5.3,3.15))[i] for d in(-.22,-.1,0,.1,.22)]) for i in range(4)]; a=v*2*np.pi-np.pi/2; e=2/3.1 if -2<z<2.2 else 2/2.5; c,s=np.cos(a),np.sin(a); x=w*np.sign(c)*abs(c)**e; y=(ht if s>0 else hb)*np.sign(s)*abs(s)**e+yc; p=np.array([x,y+.62,z])
-    k=np.clip((z-1.6)/1.4,0,1)*.13+np.clip(.35-p[1],0,1)*.16+np.clip((-z-3)/2,0,1)*.03+.018; q=nz(p,1.7,4); fold=abs(nz(p,2.6,9))-.2; return p+np.array([q*k,-abs(fold)*k*1.3+ (np.clip((z-1.8)/1.3,0,1)**2)*.34,q*k*.6])
-NU,NV=112,60
+    k=np.clip((z-1.6)/1.4,0,1)*.055+np.clip(.35-p[1],0,1)*.16+np.clip((-z-3)/2,0,1)*.03+.018; q=nz(p,1.7,4); fold=abs(nz(p,2.6,9))-.2; return p+np.array([q*k,-abs(fold)*k*1.3+ (np.clip((z-1.8)/1.3,0,1)**2)*.34,q*k*.6])
+NU,NV=168,90
 def reg(u,v):
     z=3.15-8.45*u; a=v*360-90; a=a if a<=180 else a-360; side=1 if abs(a)<90 else -1; el=a if side>0 else 180-abs(a) if a>0 else -(180-abs(a)); y=fus(u,v)[1]
     if 1.18<z<1.95 and y>1.18: return 'glass' if abs(abs(a)-90 if a>0 else 9)>4 else 'post'
@@ -77,9 +77,23 @@ def reg(u,v):
 R={}
 def rg(u,v): k=(round(u,5),round(v,5)); R[k]=R.get(k) or reg(u,v); return R[k]
 def ftint(u,v,p):
-    j=int(round(v*NV)); j=j if j<=NV//2 else NV-j; return RED if j in(14,15,16) or j==18 or u*NU<=5.5 else WHITE
+    j=int(round(v*NV)); j=j if j<=NV//2 else NV-j; return RED if j in(21,22,23) or j==26 or u*NU<=8 else WHITE
 girth=lambda u,v,p:(p[2],v*3.4)
-grid(fus,NU,NV,'skin',uv=girth,thick=.03,drop=lambda u,v:rg(u,v) in('glass','hole'),tf=ftint,flip=False)
+grid(fus,NU,NV,'skin',uv=girth,drop=lambda u,v:rg(u,v) in('glass','hole'),tf=ftint,flip=False)
+# rubber and alloy round every opening hides the cut edge and makes the windows read crisp
+def onskin(z,y,side):
+    u=(3.15-z)/8.45; vs=np.linspace(.12,.5,46) if side>0 else np.linspace(.88,.5,46); P=np.array([fus(u,v) for v in vs]); k=int(np.argmax(P[:,1]>=y)); k=max(k,1); a,b=P[k-1],P[k]; t=np.clip((y-a[1])/(b[1]-a[1]+1e-9),0,1); q=a+(b-a)*t; return q
+def frame(z0,z1,y0,y1,side,rad=.09,w=.020):
+    cs=[(z1-rad,y1-rad,0),(z0+rad,y1-rad,1),(z0+rad,y0+rad,2),(z1-rad,y0+rad,3)]; path=[]
+    for cz,cy,q in cs: path+=[(cz+rad*np.cos(q*1.5708+a),cy+rad*np.sin(q*1.5708+a)) for a in np.linspace(0,1.5708,6)]
+    path.append(path[0]); out=[]
+    for (a,b),(c,d) in zip(path,path[1:]): n=max(1,int(np.hypot(c-a,d-b)/.09)); out+=[(a+(c-a)*i/n,b+(d-b)*i/n) for i in range(n)]
+    P=[onskin(z,y,side) for z,y in out]; P.append(P[0]); P=[p+np.array([side*.006,0,0]) for p in P]; tube(P,w,'dark',(.035,.034,.032),n=7); tube([p+np.array([side*.004,0,0]) for p in P],w*.62,'alu',(.42,.42,.40),n=6)
+for side in(-1,1):
+    for z0,z1 in((.36,1.06),(-.42,.38),(-1.10,-.42),(-1.76,-1.10)):
+        if side>0 and z0>.3: frame(.37,1.06,.29,1.42,side,.07,.024)
+        else: frame(z0,z1,1.015,1.43,side)
+tube([onskin(z,1.18,1)+V(.006,0,0) for z in np.linspace(1.16,1.96,9)]+[onskin(1.96,1.18,-1)-V(.006,0,0)]+[onskin(z,1.18,-1)-V(.006,0,0) for z in np.linspace(1.96,1.16,9)],.022,'dark',(.035,.034,.032),n=7)
 def inn(u,v): p=fus(u,v); c=np.array([0,.72,p[2]]); return c+(p-c)*np.array([.985,.985,1])
 def broken(u,v): z=3.15-8.45*u; return rg(u,v)!='glass' or (1.18<z<1.95 and nz((u*40,v*30,0),.35,2)>-.05)
 grid(inn,NU,NV,'glass',(.6,.7,.7),drop=broken)
@@ -103,7 +117,7 @@ for s,cr in((1,.5),(-1,.0)):
     def stab(u,v,s=s,cr=cr): t=u*2-1; X=1-abs(t); c=.95-.3*v; th=.04*np.sqrt(max(X*(1-X)*4,0))*(1 if t>0 else -1); p=np.array([s*(.05+v*1.55),1.0+th,-4.35-.15*v-X*c]); return p+np.array([0,(nz(p,1.5,2)*.12-.28*v*v)*cr,0])
     grid(stab,24,18,'skin',uv=lambda u,v,p:(p[0],p[2]),flip=s<0,tf=lambda u,v,p:WHITE)
 # nose: engine showing through a sprung cowl, spinner, bent prop
-def cowl(u,v): a=-.1+u*3.34; r=.50+.05*np.sin(v*3); z=2.05+v*.95; p=np.array([np.cos(a)*r*1.05,.60+np.sin(a)*r*.92+.30*v*v,z]); return p+np.array([nz(p,2.2,5)*.16,.10+.12*np.sin(u*3)*v+nz(p,2.4,7)*.12,0])
+def cowl(u,v): a=-.1+u*3.34; r=.50+.05*np.sin(v*3); z=2.05+v*.95; p=np.array([np.cos(a)*r*1.05,.60+np.sin(a)*r*.92+.30*v*v,z]); return p+np.array([nz(p,1.4,5)*.07,.08+.12*np.sin(u*3)*v+nz(p,1.5,7)*.05,0])
 grid(cowl,34,18,'skin',thick=.012,uv=lambda u,v,p:(p[2],u*1.6),tf=lambda u,v,p:RED if v>.55 else WHITE)
 for s in(-1,1):
     for z in(2.25,2.62): 
@@ -113,6 +127,11 @@ cyl(.19,.7,'alu',(.22,.22,.22),(0,.86,2.1),rotm(np.pi/2)); lathe([(.001,.34),(.0
 for k,b in((0,.9),(1,-.25)):
     def blade(u,v,k=k,b=b): r=.10+v*.92; c=.075+.055*np.sin(min(v*1.5,1)*np.pi*.62)-(max(0,v-.8)*.16); tw=.9-.62*v; t=u*2*np.pi; x=np.cos(t)*c; y=np.sin(t)*.016*(1-.5*v); X,Y=x*np.cos(tw)-y*np.sin(tw),x*np.sin(tw)+y*np.cos(tw); q=b*v**2.2; s=1 if k==0 else -1; an=.6; p=np.array([X,r*np.cos(q),Y-r*np.sin(q)*1.0]); Rz=rotm(0,0,an+(0 if k==0 else np.pi)); return Rz@p+np.array([0,.93,3.08])
     grid(blade,14,26,'alu',(.13,.13,.14),tf=lambda u,v,p:(.75,.55,.08) if v>.9 else (.10,.10,.11))
+# cowl seam band, exhaust, louvres
+tube([fus(.092,v)*np.array([1.01,1,1]) for v in np.linspace(0,1,50)],.012,'alu',(.4,.4,.38),n=6)
+tube(curve([(.30,.22,2.1),(.36,.10,2.0),(.38,.02,1.75)],6),.036,'rust',(.8,.7,.6),n=12)
+for sd in(-1,1):
+    for k in range(6): q=onskin(1.95-.075*k,.86,sd); box(.02,.13,.035,'skin',np.array(WHITE)*.8,q+V(sd*.004,0,0),rotm(0,sd*.35),bev=.006)
 # gear leg folded under, one wheel lying off
 tube(curve([(.45,.05,1.0),(.95,-.12,1.1),(1.30,.10,1.15)],6),.045,'alu',(.5,.5,.5)); 
 def tyre(pos,rot): lathe([(.10,-.05),(.20,-.075),(.255,-.06),(.28,-.02),(.28,.02),(.255,.06),(.20,.075),(.10,.05)],'dark',(.035,.034,.033),pos,rot,n=36,cap=False); lathe([(.02,-.045),(.11,-.05),(.115,0),(.11,.05),(.02,.045)],'alu',(.5,.5,.48),pos,rot,n=24)

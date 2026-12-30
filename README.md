@@ -17,6 +17,7 @@ A pile of small, strange, finished things for people who care how a button feels
 | [understudy](understudy/) | Puppets perform your gesture, then you copy it as CSS |
 | [pentimento](pentimento/) | Clean a filthy painting by hand and find an older one underneath. Your choices write the museum label |
 | [say](say/) | Type a word and it behaves like what it means |
+| [jungle](jungle/) | Hold Still: a photoreal 3D jungle stealth game. Animals hunt by sound; get three parts to the boat |
 
 Serve the root with any static server (`python3 -m http.server`) and open a folder. Tests: `node --test "*/test/*.test.mjs"`.
 `tools/shot.mjs` drives a page in headless Chromium and takes screenshots; it needs Playwright. House rules are in `BRIEF.md`.

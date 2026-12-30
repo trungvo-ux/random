@@ -3,7 +3,7 @@ export function createNav(layout) {
   const { SIZE: N, HALF } = layout, n = N * N, solid = new Uint8Array(n), depth = new Float32Array(n), river = new Float32Array(n), leaf = new Float32Array(n);
   const id = (x, z) => { const i = Math.floor(x + HALF), j = Math.floor(z + HALF); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; }, cx = c => c % N - HALF + .5, cz = c => (c / N | 0) - HALF + .5;
   const stamp = (x, z, r) => { const m = r + .62; for (let j = Math.max(0, Math.floor(z - m + HALF)); j <= Math.min(N - 1, Math.floor(z + m + HALF)); j++) for (let i = Math.max(0, Math.floor(x - m + HALF)); i <= Math.min(N - 1, Math.floor(x + m + HALF)); i++) if (Math.hypot(i - HALF + .5 - x, j - HALF + .5 - z) < m) solid[j * N + i] = 1; };
-  for (const o of layout.trees) stamp(o.x, o.z, o.r); for (const o of layout.rocks) stamp(o.x, o.z, o.r * .85);
+  for (const o of layout.trees) stamp(o.x, o.z, o.r); for (const o of layout.rocks) stamp(o.x, o.z, o.r * .85); for (const o of layout.props || []) stamp(o.x, o.z, o.r);
   for (const o of layout.logs) for (let t = -o.len / 2; t <= o.len / 2; t += o.r * 1.5) stamp(o.x + Math.sin(o.rot) * t, o.z + Math.cos(o.rot) * t, o.r);
   // Ground is sampled every two metres: that is all a path needs to know.
   for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) { const x = i - HALF + 1, z = j - HALF + 1, d = layout.waterDepthAt(x, z), r = layout.riverDist(x, z) - layout.riverWidth(x, z), u = layout.undergrowthAt(x, z);

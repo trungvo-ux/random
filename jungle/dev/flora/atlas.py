@@ -154,5 +154,5 @@ if __name__ == '__main__':
     C = np.where((own > 0)[..., None], C, col(56, 84, 34)); im = Image.fromarray((np.clip(C, 0, 1) * 255 + .5).astype(np.uint8)); os.makedirs(OUT, exist_ok=True)
     nm = Image.fromarray((np.clip(np.stack([N[..., 0] * .5 + .5, N[..., 1] * .5 + .5, A], -1), 0, 1) * 255 + .5).astype(np.uint8))
     for sfx, sz, q in (('', S, 84),):
-        im.resize((sz, sz), Image.LANCZOS).save(OUT + f'leaf-c{sfx}.webp', quality=q, method=6); nm.resize((sz, sz), Image.LANCZOS).save(OUT + f'leaf-n{sfx}.jpg', quality=74, subsampling=0, optimize=True)
+        im.resize((sz, sz), Image.LANCZOS).save(OUT + f'leaf-c{sfx}.webp', quality=q, method=6); nm.resize((sz, sz), Image.LANCZOS).save(OUT + f'leaf-n{sfx}.jpg', quality=69, subsampling=0, optimize=True)
     json.dump(rects, open(OUT + '../../dev/flora/leaf-rects.json', 'w')); prev = np.where(A[..., None] > .5, C, col(150, 60, 150)); Image.fromarray((np.clip(prev, 0, 1) * 255).astype(np.uint8)).resize((1400, 1400), Image.LANCZOS).save('/tmp/flora/atlas.png'); nm.resize((1000, 1000)).save('/tmp/flora/atlasn.png'); os.system(f'ls -la {OUT}')

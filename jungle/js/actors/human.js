@@ -4,7 +4,7 @@ import { Rig, Clips, mix, damp, clamp, smooth } from './human/rig.js';
 import { Motion } from './human/motion.js';
 import { loadMaterials } from './human/skin.js';
 
-const ZONE = { head: 'skin', arms: 'skin', cloth: 'cloth', gear: 'gear', hat: 'gear', cards: 'cards', eyes: 'eyes' }, HEAD = ['head', 'hat', 'cards', 'eyes'];
+const ZONE = { head: 'skin', arms: 'arms', cloth: 'cloth', gear: 'gear', hat: 'gear', cards: 'cards', eyes: 'eyes' }, HEAD = ['head', 'hat', 'cards', 'eyes'];
 
 export async function createHuman(ctx) {
   const low = ctx.quality.name === 'low', [gltf, lod, json, { mats, u }] = await Promise.all([ctx.glb('human/hero.glb'), low ? ctx.glb('human/lod.glb') : null, ctx.json('human/clips.json'), loadMaterials(ctx)]);
@@ -30,7 +30,7 @@ export async function createHuman(ctx) {
     throw() { return motion.startThrow(); },
     pickup() { motion.act = { kind: 'pickup', t: 0, len: 1.5 }; return .66; },
     die(kind = '') { return motion.die(String(kind)); },
-    revive() { motion.revive(); },
+    revive() { motion.revive(); u.uWet.value = u.uWetY.value = 0; },
     setView(n) { view = n; motion.view = n === 'first' ? 1 : 0; for (const h of HEAD) { const m = parts[h]; if (!m) continue; m.material = n === 'first' ? mats.ghost : mats[ZONE[h]]; } },
     hand(out) { rig.p('RightHand', P); rig.p('RightHandMiddle1', eyeP); return toWorld(out, mix(P[0], eyeP[0], .9), mix(P[1], eyeP[1], .9), mix(P[2], eyeP[2], .9)); },
     eye(out) { return toWorld(out, eyeS[0], eyeS[1], eyeS[2]); },
@@ -38,10 +38,10 @@ export async function createHuman(ctx) {
     update(dt) {
       root.x = object.position.x; root.y = object.position.y; root.z = object.position.z; root.yaw = object.rotation.y; motion.update(dt, root); computeEye(dt);
       // standing in the river soaks everything below the line; it takes minutes to dry
-      const depth = Math.max(0, (layout ? layout.WATER : 0) - root.y); if (depth > .02) { u.uWetY.value = Math.max(u.uWetY.value, depth + .04); u.uWet.value = damp(u.uWet.value, 1, 5, dt); } else { u.uWet.value = Math.max(0, u.uWet.value - dt / 100); if (!u.uWet.value) u.uWetY.value = 0; } if (api.wet) { u.uWet.value = Math.max(u.uWet.value, api.wet); u.uWetY.value = 3; }
+      const depth = Math.max(0, (layout ? layout.WATER : 0) - root.y); if (depth > .02) { u.uWetY.value = Math.max(u.uWetY.value, depth + .04); u.uWet.value = damp(u.uWet.value, 1, 5, dt); } else { u.uWet.value = Math.max(0, u.uWet.value - dt / 100); if (!u.uWet.value) u.uWetY.value = 0; } u.uRain.value = damp(u.uRain.value, api.wet || 0, 1.5, dt);
       const hold = motion.throwT < 0 ? motion.aim > .06 && I.aim > .02 : motion.throwT < .40; stone.visible = armed && hold && !motion.dead; if (stone.visible) { rig.p('RightHandMiddle1', P); rig.p('RightHandThumb3', eyeP); rig.p('RightHandMiddle3', H3); stone.position.set((P[0] + eyeP[0] + H3[0]) / 3, (P[1] + eyeP[1] + H3[1]) / 3, (P[2] + eyeP[2] + H3[2]) / 3); }
     },
     dispose() { object.removeFromParent(); object.traverse(o => o.geometry?.dispose()); Object.values(mats).forEach(m => m.dispose()); }
   };
-  const H3 = [0, 0, 0]; api.update(1 / 60); return api;
+  const H3 = [0, 0, 0]; api.update(1 / 60); u.uWet.value = u.uWetY.value = 0; return api;
 }

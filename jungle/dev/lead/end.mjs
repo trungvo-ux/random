@@ -1,0 +1,11 @@
+// death, then the whole boat ending, then draw calls with everything on screen; page served under a sandbox-like policy
+export default async ({ page: p0, shot, ctx }) => { const page = p0, url = page.url(); await page.goto('about:blank');
+  const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; worker-src blob: 'self'";
+  await page.route('**/index.html*', async r => { const f = await r.fetch(); await r.fulfill({ response: f, headers: { ...f.headers(), 'content-security-policy': CSP } }); }); await page.goto(url); await page.waitForFunction(() => window.ready, null, { timeout: 90000 });
+  const run = (n, f) => page.evaluate(async ([n, s]) => { window.FREEZE = true; if (s) new Function; }, [n]).catch(() => {});
+  const go = (n, name) => page.evaluate(([n, name]) => { window.FREEZE = true; const T = window.T, S = T.game.state, p = S.player;
+    if (name === 'die') { T.begin(); Object.assign(p, { x: -112, z: 66 }); const a = S.animals[0]; a.x = -110; a.z = 69; a.awareness = 1; a.mode = 'chase'; a.lk = { x: p.x, z: p.z }; }
+    if (name === 'win') { T.begin(); }
+    for (let i = 0; i < n; i++) T.step(1 / 20); const r = T.W.renderer.info.render; return [T.game.state.phase, T.screens.current, 'calls', r.calls, 'tris', r.triangles, T.outro?.t]; }, [n, name]);
+  if (process.env.ONLY !== 'win') { console.log(await go(22, 'die')); await shot('bite'); console.log(await go(64)); await page.evaluate(() => new Promise(r => setTimeout(r, 1800))); await shot('dead'); }
+  if (process.env.ONLY !== 'die') { await page.evaluate(() => { FREEZE = true; T.begin(); const S = T.game.state; for (const i of S.items) { i.taken = i.fitted = true; T.W.props.setItemTaken(i.id); T.W.props.setBoatPart(i.id); } const e = T.layout.exit; S.player.x = e.x - 1; S.player.z = e.z - 1; for (const a of S.animals) { a.x = -150; a.z = -150; } S.engineOn = true; S.engine = .97; }); console.log(await go(3)); await shot('boat'); console.log(await go(60)); await shot('sail'); console.log(await go(100)); await page.evaluate(() => new Promise(r => setTimeout(r, 3500))); await shot('won'); } };

@@ -53,7 +53,7 @@ export function createPost(ctx) {
       col*=1.-.42*focus; col=mix(col,vec3(L(col))*vec3(.62,.92,1.12),focus*.62);
       col*=vec3(1.015,1.,.975); col=agx(col);
       // grade: green-blue in the shade, warm in the light, black kept just off the floor
-      float l=L(col); col+=mix(vec3(-.006,.004,.008),vec3(.012,.004,-.012),smoothstep(.12,.7,l)); col=mix(vec3(l),col,1.06-danger*.55-hurt*.3); col=mix(col,col*col*(3.-2.*col),.42+.2*danger);
+      float l=L(col); col+=mix(vec3(-.010,.002,.012),vec3(.020,.006,-.018),smoothstep(.12,.7,l)); col=mix(vec3(l),col,1.06-danger*.55-hurt*.3); col=mix(col,col*col*(3.-2.*col),.55+.2*danger);
       float vig=1.-r2*(.34+.5*crouch+.7*focus)-smoothstep(.12,.75,r2)*danger*(.50+.18*sin(time*7.)); col*=clamp(vig,0.,1.); col=mix(col,col*vec3(.92,.20,.15)+vec3(.035,0.,0.),hurt*smoothstep(.03,.55,r2)*.85);
       float g=fract(sin(dot(gl_FragCoord.xy+fract(time*13.7)*91.7,vec2(12.9898,78.233)))*43758.5453)-.5; col+=g*(.013-.007*l); col*=1.-fade; gl_FragColor=vec4(col,1.); }`, cu, { ...(full ? { FULL: 1 } : {}), ...(main.samples ? {} : { FXAA: 1 }) },
     `varying vec2 vUv; varying float vE; uniform sampler2D tE; uniform float expo; void main(){ vUv=uv; float l=texture2D(tE,vec2(.5)).r; // the eye follows only part of the way: shade should still feel like shade

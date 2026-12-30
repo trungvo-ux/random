@@ -53,7 +53,7 @@ def crown(tips, r, q, names, size, cen, per=3, flat=.5, droop=.5, thin=1.):
     for p, d, L in T:
         for j in range(k):
             if r.random() > thin: continue
-            o = r.normal(size=3) * V(1, flat, 1) * .55 + unit(p - cen) * .7 + d * .5; az = np.arctan2(o[0], o[2]) + r.normal() * .5; S = sz * (.8 + .45 * r.random()); b = p + r.normal(size=3) * V(.35, .25, .35) * size * .5 - V(np.sin(az), 0, np.cos(az)) * S * .22; P = arc(b, az, .30 + r.normal() * .55, S, droop + .3 * r.random(), [3, 2, 1][q], 1.2); m = Mesh(); nm = names[r.integers(len(names))]; dep = np.clip(np.linalg.norm(p - cen) / rad, 0, 1); a0 = .45 + .4 * dep
+            o = r.normal(size=3) * V(1, flat, 1) * .55 + unit(p - cen) * .7 + d * .5; az = np.arctan2(o[0], o[2]) + r.normal() * .5; S = sz * (.8 + .45 * r.random()); b = p + r.normal(size=3) * V(.35, .25, .35) * size * .5 - V(np.sin(az), 0, np.cos(az)) * S * .22; P = arc(b, az, r.choice([.15, 1.12]) + r.normal() * .30, S, droop + .3 * r.random(), [3, 2, 1][q], 1.2); m = Mesh(); nm = names[r.integers(len(names))]; dep = np.clip(np.linalg.norm(p - cen) / rad, 0, 1); a0 = .45 + .4 * dep
             leaf(m, nm, P, side(az) , width=S, cols=2 if q == 0 else 1, fold=.16 if q == 0 else 0, sag=.06, roll=r.normal() * .8, ao=(a0 * .85, min(1, a0 + .12)), sway=(.6, .85), flut=(.1, 1), hue=np.clip(.5 + r.normal() * .2, 0, 1)); out = unit(P[-1] - cen + V(0, rad * .35, 0)); m.n = [unit(n * .75 + out * .75) for n in m.n]; M.xf(m)
     return M
 def path(r, H, wob, k=40):
@@ -101,9 +101,44 @@ def log(seed, q, L=8., R=.42):
     return M
 def canopy(seed, q, R=7.):    # a loose patch of ceiling, hung over the gaps between crowns
     r = np.random.default_rng(seed); tips = [(V(np.sin(a) * d, r.normal() * 1.1, np.cos(a) * d), V(np.sin(a), 0, np.cos(a)), 1.) for a, d in zip(r.random(34) * 6.28, R * np.sqrt(r.random(34)))]; return crown(tips, np.random.default_rng(seed), q, ('broadA', 'broadC', 'lance', 'broadB'), 2.9, V(0, -3, 0), per=2)
+def stemrect():   # a scrap of twig inside the atlas, for thin stems
+    from PIL import Image
+    a = np.asarray(Image.open(OUT + 'cluster-n.jpg'))[..., 2] / 255.; r = CR['broadA']['r']; S = a.shape[0]; y = int((r[1] + r[3] * .955) * S); x0, w = int(r[0] * S), int(r[2] * S); xs = np.where(a[y, x0:x0 + w] > .8)[0]; m = xs.mean(); RECT['cstem'] = {'r': [(x0 + m - 4) / S, (y - 14) / S, 8 / S, 28 / S], 'asp': .3, 'p': [1.] * 13}; print('stem at', m, len(xs))
+def card(M, r, q, nm, b, az, el, S, droop, cen, ao, fat=1., roll=None, sway=(.3, .9)):
+    m = Mesh(); P = arc(b, az, el, S, droop, [3, 2, 1][q], 1.2); leaf(m, nm, P, side(az), width=S * fat, cols=2 if q < 2 else 1, fold=.24 if q < 2 else 0, sag=.06, roll=r.normal() * .55 if roll is None else roll, ao=(ao * .8, min(1, ao + .15)), sway=sway, flut=(.1, 1), hue=np.clip(.5 + r.normal() * .2, 0, 1)); o = unit(P[-1] - cen); m.n = [unit(n * .8 + o * .6) for n in m.n]; M.xf(m)
+stem = lambda M, P, rad, sd=4, sway=(0, .4): tube(M, P, rad, sd, rect='cstem', vlen=1., ao=(.7, .9), sway=sway, hue=.45)
+def bushcards(q, seed, names, H, n, wide=.55):
+    r = np.random.default_rng(seed); M = Mesh(); k = [0, n, max(4, int(n * .45))][q]; S = H * [0, .72, .95][q]
+    for i in range(k): az = i * 2.4 + r.normal() * .3; t = i / k; card(M, r, q, names[i % len(names)], V(np.sin(az), 0, np.cos(az)) * .06 * H + V(0, H * (.02 + .34 * t), 0), az, .80 + .55 * t + r.normal() * .1, S * (.8 + .35 * r.random()), .6, V(0, H * .2, 0), .6 + .3 * t, fat=1.0 + wide * .3)
+    return M
+def saplingcards(q, seed, names, H, reach):
+    r = np.random.default_rng(seed); M = Mesh(); s = np.linspace(0, 1, [0, 5, 3][q]); stem(M, np.stack([.08 * np.sin(s * 3), s * H * .98 - .1, .07 * np.sin(s * 2.3 + 1)], 1), np.linspace(.026, .010, len(s)) * (H / 4) ** .8); n = [0, 17, 8][q]
+    for i in range(n): t = i / (n - 1); az = i * 2.4 + r.normal() * .3; card(M, r, q, names[i % len(names)], V(0, H * (.30 + .60 * t), 0), az, .90 + .45 * t, reach * [0, 1.05, 1.5][q] * (1.1 - .42 * t) * (.85 + .3 * r.random()), 1.1, V(0, H * .5, 0), .75)
+    return M
+def bushtree(q, seed, names, H, R):   # a leafy understorey tree, foliage nearly to the ground: this is what closes the view
+    r = np.random.default_rng(seed); M = Mesh(); cen = V(0, H * .5, 0)
+    for j in range(3): a = j * 2.1 + r.random(); s = np.linspace(0, 1, [8, 5, 3][q]); l = H * (.80 + .15 * r.random()); stem(M, np.stack([np.sin(a) * (.08 + R * .42 * s ** 1.4) + .06 * np.sin(s * 7), s * l - .1, np.cos(a) * (.08 + R * .42 * s ** 1.4) + .06 * np.sin(s * 5 + j)], 1), np.linspace(.050, .012, len(s)) * (H / 6), [8, 5, 3][q])
+    n = [64, 34, 17][q]
+    for i in range(n): t = ((i * .618) % 1); y = H * (.12 + .84 * t); w = R * np.sin(PI * (.20 + .72 * t)) ** .7; az = i * 2.4 + r.normal() * .4; d = w * (.15 + .5 * r.random()); card(M, r, q, names[i % len(names)], V(np.sin(az) * d, y - .35, np.cos(az) * d), az, .98 + .35 * t + r.normal() * .16, [.95, 1.22, 1.75][q] * (.8 + .4 * r.random()) * (H / 6) ** .4, 1.0, cen, .55 + .4 * d / R)
+    return M
+def fringe(q, seed, L=3.0):   # a low bough reaching out along +Z, hung with vines
+    r = np.random.default_rng(seed); M = Mesh(); P = arc(V(0, 0, -.1), 0, .35, L, .55, [8, 5, 3][q], 1., .25); stem(M, P, np.linspace(.055, .012, len(P)), [7, 5, 3][q], (0, .5)); n = [26, 16, 8][q]; s = np.linspace(0, 1, len(P)); at_ = lambda t: np.array([np.interp(t, s, P[:, c]) for c in range(3)])
+    for i in range(n): t = .25 + .75 * (i + .5) / n; card(M, r, q, ('broadB', 'big', 'broadA')[i % 3], at_(t), (-1) ** i * (1.1 - .7 * t) + r.normal() * .3, .75 + r.normal() * .3, [1.05, 1.2, 1.6][q] * (.8 + .4 * r.random()), 1.5, V(0, -1.5, L * .5), .75)
+    for i in range([4, 3, 2][q]): hang(M, r, q, at_(.35 + .2 * i), 'vines' if i else 'beard', (1.4 if i else .45) * (.8 + .6 * r.random()))
+    return M
+def hang(M, r, q, b, nm, h, w=.75):
+    k = [4, 3, 1][q]; s = np.linspace(0, 1, k + 1); az = r.random() * 6.28; leaf(M, nm, b + np.stack([.05 * np.sin(s * 4), -h * (1 - s), .06 * np.sin(s * 5 + 1)], 1), side(az), width=h * w, cols=1, fold=0, ao=(1, .8), sway=(1, .3), flut=(.7, .1), hue=np.clip(.5 + r.normal() * .2, 0, 1))
+def curtaincards(q, seed, H, n):
+    r = np.random.default_rng(seed); M = Mesh()
+    for i in range([0, n, max(2, n - 1)][q]): hang(M, r, q, V(r.normal() * .35, .15, r.normal() * .3), 'vines', H * (.5 + .5 * r.random()), .34)
+    return M
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); bark = {}; crowns = {}; meta = {}
     for n, k, s in (('giant0', 'giant', 2), ('giant1', 'giant', 5), ('fig0', 'fig', 3), ('tall0', 'tall', 11), ('tall1', 'tall', 12), ('mossy0', 'mossy', 21), ('mossy1', 'mossy', 22), ('palm0', 'palm', 31), ('palm1', 'palm', 32)): bark[n], crowns['x-' + n], meta[n] = tree(k, s); print(n)
     for i in range(2): bark[f'log{i}'] = [log(41 + i, q) for q in range(3)]; crowns[f'canopy{i}'] = [canopy(51 + i, q) for q in range(3)]
     S = Mesh(); leaf(S, 'vines', V([0, -1, 0], [0, -.5, .03], [0, 0, 0]), V(1, 0, 0), width=.9, cols=2, fold=0, ao=(1, .8), sway=(1, .2), flut=(.8, .2)); crowns['vinecard'] = [S]
-    pack(bark, OUT + 'bark'); pack(crowns, OUT + 'crowns'); json.dump(meta, open(OUT + 'trees.json', 'w'), separators=(',', ':')); os.system('du -ch ' + OUT + '*')
+    stemrect(); two = lambda f, *a: [f(1, *a), f(2, *a)]
+    crowns['c-shrub0'] = two(bushcards, 1, ('big', 'broadB'), 1.2, 13); crowns['c-shrub1'] = two(bushcards, 2, ('lance', 'big'), 1.45, 13); crowns['c-shrub2'] = two(bushcards, 3, ('broadA', 'broadB'), 1.0, 13); crowns['c-thick0'] = two(bushcards, 4, ('big', 'broadB', 'big'), 1.85, 20, .8)
+    crowns['c-sapling0'] = two(saplingcards, 5, ('big', 'broadB'), 4.5, 1.3); crowns['c-sapling2'] = two(saplingcards, 6, ('broadA', 'lance'), 6.4, 1.6); crowns['c-curtain0'] = two(curtaincards, 7, 4.8, 4); crowns['c-curtain1'] = two(curtaincards, 8, 3.2, 5)
+    crowns['bushtree0'] = [bushtree(q, 61, ('big', 'broadB', 'broadA'), 5.2, 1.7) for q in range(3)]; crowns['bushtree1'] = [bushtree(q, 62, ('lance', 'broadA', 'mimosa'), 7.6, 2.1) for q in range(3)]; crowns['fringe0'] = [fringe(q, 71) for q in range(3)]
+    crowns.pop('vinecard'); pack(bark, OUT + 'bark'); pack(crowns, OUT + 'crowns'); json.dump(meta, open(OUT + 'trees.json', 'w'), separators=(',', ':')); os.system('du -ch ' + OUT + '*')

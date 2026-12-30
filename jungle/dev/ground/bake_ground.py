@@ -79,7 +79,7 @@ def litter():
         if i%26==0: b.twig(r.uniform(.05,.34),r.uniform(.0012,.0045),pick(r,[(.07,.05,.035),(.12,.09,.065),(.16,.14,.115)],[4,3,1]))
         if i%90==0: b.leaf(fern[r.integers(len(fern))],r.uniform(.2,.34),pick(r,[(.12,.07,.035),(.06,.04,.02)],[1,1]),q=.7)
         if i%170==0: b.leaf(jac[r.integers(len(jac))],r.uniform(.12,.2),pick(r,[(.12,.07,.035),(.09,.07,.03)],[1,1]),q=.8)
-    b.save('litter',2048,qc=72,qn=74)
+    b.save('litter',2048,qc=70,qn=60)
 def moss():
     S=2048; b=Bed(S,1.5,21); r=b.r; soil(b,.6); b.H+=tnoise(S,7,31,3)**2*.10+tnoise(S,26,32,2)*.03; var=tnoise(S,14,33,4); jac=sprites('jacaranda_tree-leaves.webp',300); fern=sprites('fern_02-frond.webp'); isl=sprites('island_tree_01-leaves.webp'); hue=tnoise(S,5,35,3)
     G=[(.045,.085,.014),(.07,.12,.018),(.11,.16,.025),(.035,.06,.016),(.10,.10,.03)]

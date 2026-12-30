@@ -32,7 +32,7 @@ vec3 floraPos(vec3 p, vec3 n){
   return w; }
 `;
 const FRAG_PARS = /* glsl */`
-varying vec4 vC; varying vec4 vI; varying vec3 vL; varying vec3 vLN; varying float vUp; uniform float uWet;
+varying vec4 vC; varying vec4 vI; varying vec3 vL; varying vec3 vLN; varying float vUp; uniform float uWet, uLens;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 void crossfade(float f){ if (f > .996) return; float n = ign(gl_FragCoord.xy); if (f >= 0. ? n >= f : n < -f) discard; }
 vec3 toView(vec3 v){ return normalize((viewMatrix * vec4(v, 0.)).xyz); }
@@ -51,7 +51,7 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
 const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('flora shader: missing ' + a); return s.replace(a, b); };
 
 function vertex(sh, ctx, sway) {
-  Object.assign(sh.uniforms, { uTime: ctx.u.time, uSunW: ctx.u.sunDir, uWind: ctx.u.wind, uPush: ctx.u.push, uSway: { value: sway }, uWet: ctx.flora.wet });
+  Object.assign(sh.uniforms, { uTime: ctx.u.time, uSunW: ctx.u.sunDir, uWind: ctx.u.wind, uPush: ctx.u.push, uSway: { value: sway }, uWet: ctx.flora.wet, uLens: ctx.flora.lens });
   let v = swap(sh.vertexShader, '#include <common>', '#include <common>\n' + VERT_PARS);
   if (v.includes('#include <beginnormal_vertex>') && !v.includes('vHighPrecisionZW')) v = swap(v, '#include <beginnormal_vertex>', 'vec3 objectNormal = fRot(normal / vec3(1., aI1.w, 1.), aI1.x); objectNormal.xz -= aI1.yz * objectNormal.y * (1. - smoothstep(.8, 4., position.y * aI0.w)); objectNormal = normalize(objectNormal); vLN = normal; vC = aC; vI = aI2;');
   else v = swap(v, '#include <begin_vertex>', 'vec3 objectNormal = fRot(normal, aI1.x); vLN = normal; vC = aC; vI = aI2;\n#include <begin_vertex>');
@@ -59,11 +59,11 @@ function vertex(sh, ctx, sway) {
   sh.vertexShader = swap(v, '#include <begin_vertex>', 'vec3 transformed = floraPos(position, objectNormal);');
 }
 const LEAF_MAP = size => /* glsl */`
-  float camD = length(vViewPosition); if (camD < .5 && ign(gl_FragCoord.xy + 17.) > smoothstep(.2, .5, camD)) discard;
+  float camD = length(vViewPosition); if (camD < uLens) { float t = vC.b < .015 ? uLens : uLens * (.42 + .58 * fract(floor(vC.a * 255. + .5) * .6180339 + .37)); vec2 lu = vMapUv * 300.; float bl = .5 + .25 * (sin(lu.x + 1.7 * sin(lu.y * .7)) + sin(lu.y * 1.1 + 1.3 * sin(lu.x * .8))); if (mix(bl, ign(gl_FragCoord.xy + 17.), .3) > smoothstep(t * .78, t, camD)) discard; }   // whole leaves let go one after another as they near the lens
   vec3 fN = texture2D(normalMap, vNormalMapUv).xyz; vec2 fdx = dFdx(vMapUv) * ${size}., fdy = dFdy(vMapUv) * ${size}.; float mip = max(0., .5 * log2(max(dot(fdx, fdx), dot(fdy, fdy)) + 1e-6));
   diffuseColor.a = fN.z * (1. + min(mip, 5.) * .22);
   #ifdef CLUSTER
-  diffuseColor.a *= smoothstep(.06, .26, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))));   // cards seen edge-on melt away instead of smearing
+  diffuseColor.a *= smoothstep(.10, .40, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))));   // cards seen edge-on melt away instead of smearing
   #endif
   if (diffuseColor.a < alphaTest * .8) discard;
   vec3 leafC = texture2D(map, vMapUv).rgb; float hu = clamp(vC.a * .55 + vI.y * .55 - .05, 0., 1.);
