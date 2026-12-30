@@ -10,8 +10,10 @@ export function autoMode(s) {
   return bow / L > 0.05 ? 'path' : 'line';
 }
 
-export function build(series, { mode = 'auto', tol = 0.01, scale = 1 } = {}) {
-  const s = { dt: series.dt, x: series.x.map(v => v * scale), y: series.y.map(v => v * scale) };
+export function build(series, { mode = 'auto', tol = 0.01, scale = 1, sand = false } = {}) {
+  const own = { dt: series.dt, x: series.x.map(v => v * scale), y: series.y.map(v => v * scale) };
+  // A trembling hand costs a stop per tremble and nobody wants to ship the trembles. Drift is still measured against the real hand.
+  const sanded = sand && features(own).jitter > 0.003, s = sanded ? { dt: own.dt, x: smooth(own.x, 0.05 / own.dt), y: smooth(own.y, 0.05 / own.dt) } : own;
   const auto = autoMode(s), m = mode === 'auto' ? auto : mode, n = s.x.length - 1, ms = Math.round(duration(s) * 1000), ex = s.x[n], ey = s.y[n];
   const pr = progress(s), fit = fitSpring(pr.p, s.dt), dx = s.x[0] - ex, dy = s.y[0] - ey;
   let css, js, sample, parts;
@@ -22,7 +24,7 @@ export function build(series, { mode = 'auto', tol = 0.01, scale = 1 } = {}) {
     js = `el.animate({ translate: ['0 0', '${px(X.A)} 0'] }, {\n  duration: ${ms}, fill: 'backwards',\n  easing: '${X.css}',\n});\nel.animate({ transform: ['translateY(0)', 'translateY(${px(Y.A)})'] }, {\n  duration: ${ms}, fill: 'backwards',\n  easing: '${Y.css}',\n});`;
     sample = k => [evalStops(X.stops, k) * X.A, evalStops(Y.stops, k) * Y.A];
   } else if (m === 'path') {
-    const q = { dt: s.dt, x: smooth(s.x, 0.02 / s.dt), y: smooth(s.y, 0.02 / s.dt) }, ids = simplify2D(q.x, q.y, 0.7), P = ids.map(i => [r1(q.x[i] - ex), r1(q.y[i] - ey)]);
+    const q = { dt: s.dt, x: smooth(s.x, 0.02 / s.dt), y: smooth(s.y, 0.02 / s.dt) }, ids = simplify2D(q.x, q.y, Math.min(2, Math.max(0.5, tol * 150))), P = ids.map(i => [r1(q.x[i] - ex), r1(q.y[i] - ey)]);
     // progress measured along the simplified path, so that percentages mean the same thing to the browser
     const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const L = cum[cum.length - 1] || 1, arc = progress(q, 'arc').p, p = q.x.map((_, i) => { let k = 1; while (k < ids.length - 1 && ids[k] < i) k++; const a = ids[k - 1], b = ids[k], g = arc[b] - arc[a]; return (cum[k - 1] + (g > 0 ? (arc[i] - arc[a]) / g : 0) * (cum[k] - cum[k - 1])) / L; });
@@ -37,14 +39,14 @@ export function build(series, { mode = 'auto', tol = 0.01, scale = 1 } = {}) {
     js += `\n  duration: ${ms}, fill: 'backwards',\n  easing: '${F.css}',\n});`;
     sample = sc ? null : k => { const g = 1 - evalStops(F.stops, k); return [r1(dx) * g, r1(dy) * g]; };
   }
-  let drift = 0; if (sample) for (let i = 0; i <= n; i++) { const [a, b] = sample(i / n); drift = Math.max(drift, Math.hypot(a - (s.x[i] - ex), b - (s.y[i] - ey))); }
+  let drift = 0; if (sample) for (let i = 0; i <= n; i++) { const [a, b] = sample(i / n); drift = Math.max(drift, Math.hypot(a - (own.x[i] - ex), b - (own.y[i] - ey))); }
   // the spring, as numbers for a spring library and as linear() for everyone else
   const sT = settleTime(fit.w, fit.zeta), sp = []; for (let i = 0; i <= 240; i++) sp.push(spring((i / 240) * sT, fit.w, fit.zeta)); sp[240] = 1;
   const SF = fitLinear(sp, 0.005), sms = Math.round(sT * 1000), del = Math.round(fit.delay * 1000), sc = m === 'scale';
   const S = { stiffness: Math.round(fit.stiffness * 10) / 10, damping: Math.round(fit.damping * 10) / 10, mass: 1 };
   const springCode = `transition={{ type: 'spring', stiffness: ${S.stiffness}, damping: ${S.damping}, mass: 1${del > 4 ? `, delay: ${(del / 1000).toFixed(2)}` : ''} }}`;
   const springCss = `@keyframes take-spring { from { ${sc ? 'scale: .4' : `translate: ${px(dx)} ${px(dy)}`} } to { ${sc ? 'scale: 1' : 'translate: 0 0'} } }\n\n.enter-spring {\n  animation: take-spring ${sms}ms ${del > 4 ? del + 'ms ' : ''}both ${SF.css};\n}`;
-  return { mode: m, auto, ms, css, js, sample, drift, stops: parts.reduce((a, p) => a + p.stops.length, 0), maxErr: Math.max(...parts.map(p => p.maxErr)), bytes: css.length,
+  return { mode: m, auto, sanded, ms, css, js, sample, drift, stops: parts.reduce((a, p) => a + p.stops.length, 0), maxErr: Math.max(...parts.map(p => p.maxErr)), bytes: css.length,
     spring: { ...S, delay: del, ms: sms, rms: fit.rms, max: fit.max, code: springCode, css: springCss }, curve: { p: pr.p, kind: pr.kind, fit, stops: m === 'line' || m === 'scale' ? parts[0].stops : null } };
 }
 export function verdict(b, hesitated) {

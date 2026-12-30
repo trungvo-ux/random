@@ -16,17 +16,18 @@
     <div id="drums" role="img" aria-label="Score 0,0,0,0"></div>
     <p id="ticket"></p>
     <p id="meta"><span id="ballno"></span><span id="best"></span></p>
-    <div id="tools"><button id="mute" aria-pressed="false">Sound on</button><button id="pause" aria-pressed="false">Pause</button></div>
+    <div id="tools"><button id="mute" aria-pressed="false"></button><button id="pause" aria-pressed="false"></button></div>
   </section>
   <section id="stage" aria-label="Pinball table">
     <canvas id="field" aria-hidden="true"></canvas>
     <div id="clip"></div>
     <canvas id="glass" aria-hidden="true"></canvas>
     <div id="hints" aria-hidden="true"></div>
-    <button id="play">Play</button>
+    <button id="play" class="big">Play</button>
+    <button id="resume" class="big" hidden>Unpause</button>
     <div id="card" role="dialog" aria-labelledby="verdict" hidden></div>
   </section>
-  <section id="rule" aria-label="The ball's stylesheet"><code id="code"></code></section>
+  <section id="rule" aria-label="The ball's stylesheet"><div id="model" aria-hidden="true"><div class="ball"></div><div class="ball"></div><div class="ball"></div></div><code id="code"></code></section>
 </main>
 <p id="live" aria-live="polite"></p>
 <script type="module" src="js/main.js"></script>

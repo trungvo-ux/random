@@ -52,3 +52,8 @@ test('export picks a sensible form and does not drift', () => {
   assert.match(build(by.Almost, { mode: 'path' }).css, /offset-path: path\('M/);
 });
 test('direction lines have no em dashes', () => { for (const t of TAKES) for (const k of [0, 1]) assert.ok(!/\u2014/.test(direct(features(resample(t.samples)), k))); });
+
+test('a shaky take exports short unless you insist', async () => {
+  const { build } = await import('../js/exporter.js'), { resample, edit } = await import('../js/motion.js'); const P = []; for (let i = 0; i <= 90; i++) { const u = i / 90, k = u * u * (3 - 2 * u); P.push({ t: i / 70, x: 400 * k + (i % 2 ? 4 : -4) * Math.sin(i * 1.7), y: 0 }); }
+  const s = edit(resample(P)), a = build(s, { tol: 0.0085 }), b = build(s, { tol: 0.0085, sand: true }); assert.ok(b.sanded && !a.sanded); assert.ok(b.stops < a.stops * 0.6, `${b.stops} vs ${a.stops}`); assert.ok(b.drift < 12, 'drift ' + b.drift);
+});

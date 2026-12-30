@@ -10,7 +10,14 @@ import { makePit } from './audio.js';
 
 const $ = id => document.getElementById(id), hot = window.claude?.hot;
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
-const store = { get() { try { const v = JSON.parse(localStorage.getItem('understudy.posters')); return Array.isArray(v) ? v.filter(p => p && Array.isArray(p.samples) && p.samples.length > 1) : []; } catch { return []; } }, set(v) { try { localStorage.setItem('understudy.posters', JSON.stringify(v)); return true; } catch { return false; } } };
+// Whatever was in the drawer: keep the parts that are a poster, rebuild the rest, throw out what cannot perform.
+const mend = (p, i = 0, inner = false) => {
+  const N = Number.isFinite, num = (v, d, a, b) => (N(v) ? clamp(v, a, b) : d); if (!p || !Array.isArray(p.samples)) return null; let t = -1;
+  const samples = p.samples.slice(0, 4000).filter(q => q && N(q.t) && N(q.x) && N(q.y) && Math.abs(q.x) < 1e4 && Math.abs(q.y) < 1e4 && q.t > t && q.t < 60 && ((t = q.t), true)); if (samples.length < 3 || samples.at(-1).t - samples[0].t < 0.05 || features(resample(samples)).extent < 12) return null;
+  const e = p.edit || {}, from = num(e.from, 0, 0, 0.9), q = p.partner, mate = !inner && q && ACTORS.includes(q.who) ? mend(q.take, 0, true) : null;
+  return { id: typeof p.id === 'string' && !p.id.startsWith('p-') ? p.id : 'm-mended-' + i, title: typeof p.title === 'string' ? p.title.slice(0, 40) : 'Untitled', hue: Math.floor(num(p.hue, 0, 0, 4)), x0: num(p.x0, 0.3, 0, 1), samples, edit: { from, to: num(e.to, 1, from + 0.06, 1), stretch: num(e.stretch, 1, 0.3, 4), steady: num(e.steady, 0, 0, 0.12) }, partner: mate ? { take: mate, edit: mend({ ...q.take, edit: q.edit }, 0, true).edit, who: q.who } : null };
+};
+const store = { get() { try { const v = JSON.parse(localStorage.getItem('understudy.posters')); return Array.isArray(v) ? v.map((p, i) => mend(p, i)).filter(Boolean).slice(0, 24) : []; } catch { return []; } }, set(v) { try { localStorage.setItem('understudy.posters', JSON.stringify(v)); return true; } catch { return false; } } };
 const pit = makePit(), T0 = { from: 0, to: 1, stretch: 1, steady: 0 };
 
 function start(saved = {}) {
@@ -26,16 +33,19 @@ function start(saved = {}) {
     cast(); drawRail(); if (S.shop) drawShop();
   }
   function cast(onlyPartner = false) {
-    plan = []; if (!th.G || !cur) return; const { x0, x1 } = th.G, ow = x1 - x0, calm = RM.matches ? 0.35 : 1, small = clamp(ow / 900, 0.68, 1);
+    plan = []; if (!th.G || !cur) return; const { x0, x1 } = th.G, ow = x1 - x0, calm = RM.matches ? 0.35 : 1, tight = ow < 640, small = tight ? 0.86 : clamp(ow / 900, 0.72, 1);
     const box = s => { const a = Math.min(...s.x), b = Math.max(...s.x), c = Math.min(...s.y), d = Math.max(...s.y); return { cx: (a + b) / 2, w: b - a, h: d - c, low: d, a, b }; };
-    const add = (who, s, cx, k, fl, sc, absolute) => { const B = box(s); P[who].forEach((p, i) => { const o = perform(who, s, i), n = P[who].length, off = (i - (n - 1) / 2) * (S.who === 'company' ? 40 * small : 72 * sc) , mid = cx + off - (absolute ? 0 : B.cx * k); plan.push({ who, p, o, k, mid, low: B.low, floor: fl + (n > 1 ? i * 7 - 7 : 0), scale: sc, rev: review(o, s) }); }); };
+    const add = (who, s, cx, k, fl, sc, absolute) => { const B = box(s); P[who].forEach((p, i) => { const o = perform(who, s, i), n = P[who].length, off = (i - (n - 1) / 2) * (S.who === 'company' ? (tight ? 34 : 40) * small : 72 * sc) , mid = cx + off - (absolute ? 0 : B.cx * k); plan.push({ who, p, o, k, mid, low: B.low, floor: fl + (n > 1 ? i * 7 - 7 : 0), scale: sc, rev: review(o, s) }); }); };
     const duo = S.partner;
     if (duo) {
       const ps = edit(resample(duo.take.samples), duo.edit), put = (who, s, frac, fl) => { const B = box(s), k = Math.min(1, (ow - 120) / Math.max(1, B.w), 170 / Math.max(1, B.h)) * calm, x = clamp(x0 + frac * ow, x0 + 60 - B.a * k, x1 - 60 - B.b * k); add(who, s, x, k, fl, small * 1.08, true); };
       put(duo.who, ps, duo.take.x0 ?? 0.2, 508); if (!onlyPartner) put(S.who === 'company' || S.who === duo.who ? (duo.who === 'shy' ? 'ham' : 'shy') : S.who, cur, S.take.x0 ?? 0.6, 540);
       len = Math.max(onlyPartner ? 0 : dur, duration(ps)) + 1.4;
     } else if (S.who === 'company') {
-      const B = box(cur), k = Math.min(0.9, (ow * 0.24) / Math.max(1, B.w), 185 / Math.max(1, B.h)) * calm; ['shy', 'drunk', 'pro', 'chorus', 'ham'].forEach((w, i) => add(w, cur, th.G.W / 2 + (i - 2) * ow * 0.138, k, [498, 534, 494, 528, 512][i], small * 0.94)); len = dur + 1.4;
+      const B = box(cur), k = Math.min(0.9, (ow * (tight ? 0.2 : 0.24)) / Math.max(1, B.w), 185 / Math.max(1, B.h)) * calm; 
+      // A narrow stage gets two rows, tall ones at the back, instead of one row of small people.
+      if (tight) [['shy', -0.13, 474, 0.92], ['pro', 0.11, 470, 0.92], ['drunk', -0.27, 540, 1], ['chorus', -0.03, 546, 1.04], ['ham', 0.23, 534, 1]].forEach(([w, u, fl, z]) => add(w, cur, th.G.W / 2 + u * ow, k, fl, small * z));
+      else ['shy', 'drunk', 'pro', 'chorus', 'ham'].forEach((w, i) => add(w, cur, th.G.W / 2 + [-2, -1.03, -0.08, 0.84, 1.66][i] * ow * 0.138, k, [498, 534, 494, 528, 512][i], small * 0.94)); len = dur + 1.4;
     } else { const B = box(cur), k = Math.min(1, (ow - (S.who === 'chorus' ? 300 : 170) * small) / Math.max(1, B.w), 128 / Math.max(1, B.h)) * calm; add(S.who, cur, th.G.W / 2, k, 522, small * 1.2); len = dur + 1.4; }
     for (const p of all) { const q = plan.find(z => z.p === p), was = p.on; p.on = !!q && !S.shop; if (q) { p.floor = q.floor; if (!p.pts) p.scale = q.scale; if (!was && p.on && p.fly > 0.8 && S.who !== 'company' && !S.partner && now > 1) { p.trap = 1; p.fly = 0; p.fv = 0; p.pts = null; p.scale = q.scale; p.x = pos(q, 0)[0]; th.fv += 9; pit.trap(); } } }
   }
@@ -104,8 +114,15 @@ function start(saved = {}) {
     for (const p of all) if (p.pts) { const o = S.partner && plan.length > 1 ? plan.find(q => q.p !== p) : null; rec ? p.look_at(kb.x, kb.y) : o && playing ? p.look_at(o.p.x, o.p.y - 60) : p.look_at(p.x + p.vx * 0.6 + th.px * 90, p.y - 40 + (th.clap > 0 ? 300 : 20) ); }
     const chalk = S.shop || rec && !armed ? [] : plan.map(q => { if (!q.dots) { q.dots = []; const N = Math.ceil((dur + 0.9) * 15); for (let i = 0; i <= N; i++) q.dots.push(pos(q, i / 15)[0]); } return { pts: q.dots, every: 1 / 15, t: T, y: q.floor, col: q.p.look.trim }; });
     if (tag > 0 && S.played) tag = Math.max(0, tag - dt * 4);
-    th.draw({ puppets: all, rec, playing, chalk, mood: rec ? 1 : th.clap > 0 ? 1 : 0, trail: rec ? rec.P : null, hand: rec ? { x: kb.x, y: kb.y, v: rec.hv || 0 } : null, tag: S.shop ? 0 : tag * clamp((now - 1.4) * 2, 0, 1) }, now);
+    th.draw({ puppets: all, rec, playing, chalk, mood: rec ? 1 : th.clap > 0 ? 1 : 0, ...(rec ? { trail: rec.P, hand: { x: kb.x, y: kb.y, v: rec.hv || 0 } } : ghost()), tag: S.shop ? 0 : tag * clamp((now - 1.4) * 2, 0, 1) }, now);
     placeHead(); const r = th.ropeXY(); $('rope').style.transform = `translate(${r.x * th.s}px,${r.y * th.s}px)`;
+  }
+  // Until somebody plays, the opening takes are drawn in the air as they are performed: hand first, puppets after.
+  let air = null, airOf = null;
+  function ghost() {
+    if (S.played || S.shop || !cur || !(RM.matches || playing) || open < 0.6) return {};
+    if (airOf !== cur) { airOf = cur; const { W, x0, x1 } = th.G, X = cur.x, Y = cur.y, a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), d = Math.max(...Y), z = Math.min(1, ((x1 - x0) * 0.62) / Math.max(1, b - a), 120 / Math.max(1, d - c)); air = X.map((x, i) => ({ t: i * cur.dt, x: W / 2 + (x - (a + b) / 2) * z, y: 278 + (Y[i] - (c + d) / 2) * z })); }
+    const n = RM.matches ? air.length : clamp(Math.ceil(T / cur.dt), 1, air.length), h = air[n - 1], p = air[Math.max(0, n - 4)]; return { trail: air.slice(0, n), hand: { x: h.x, y: h.y, v: n < air.length ? (h.x - p.x) / (3 * cur.dt) : 0 }, ink: RM.matches ? 1 : clamp((dur + 0.9 - T) * 2.5, 0, 1) };
   }
   let sc1 = null, scOf = null; const speeds1 = () => (scOf === cur ? sc1 : ((scOf = cur), (sc1 = speeds(cur))));
 
@@ -123,10 +140,12 @@ function start(saved = {}) {
     else if (e.key === ' ') { e.preventDefault(); touch(); pit.wake(); perf(); } else if (e.key === 'Escape' && rec) { rec = null; kb.keys.clear(); cast(); speak(); }
   });
   addEventListener('keyup', e => kb.keys.delete(e.key)); addEventListener('blur', () => kb.keys.clear());
+  cv.addEventListener('focus', () => { if (cv.matches(':focus-visible') && !rec) say('Hold an arrow key to move them. Let go to finish.'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { kb.keys.clear(); if (rec) end(performance.now() / 1000); pit.strings(0); } pit.sleep(document.hidden); });
   let pid = null;
   cv.addEventListener('pointerdown', e => { if (e.button || pid !== null) return; pid = e.pointerId; try { cv.setPointerCapture(pid); } catch {} const p = th.toStage(e); begin(p.x, p.y, e.timeStamp / 1000, 'ptr'); });
   cv.addEventListener('pointermove', e => { if (e.pointerId !== pid || rec?.how !== 'ptr') return; const l = e.getCoalescedEvents?.() || []; for (const c of l.length ? l : [e]) { if (!rec) break; const p = th.toStage(c); kb.x = p.x; kb.y = p.y; move(p.x, p.y, c.timeStamp / 1000); } });
-  const up = e => { if (e.pointerId !== pid) return; pid = null; if (rec?.how === 'ptr') end(e.timeStamp / 1000); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const up = e => { if (e.pointerId !== pid) return; pid = null; if (rec?.how === 'ptr') end(e.timeStamp / 1000); }; cv.addEventListener('pointerup', up); cv.addEventListener('lostpointercapture', up); cv.addEventListener('pointercancel', up);
   if (!RM.matches) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { th.mx = (e.clientX / innerWidth - 0.5) * 2; th.my = (e.clientY / innerHeight - 0.5) * 2; } });
 
   // ---------- curtain rope
@@ -193,9 +212,9 @@ function start(saved = {}) {
   const paintC = group('costumes', COSTUME, () => S.costume, k => { if (k === 'heart' && S.mode !== 'scale') S.mode = 'scale'; else if (S.costume === 'heart' && k !== 'heart' && S.mode === 'scale') S.mode = 'auto'; S.costume = k; }), paintW = group('who', { take: 'Your take', spring: 'Its spring' }, () => S.runner, k => (S.runner = k)), paintM = group('modes', MODES, () => S.mode, k => (S.mode = k));
   function shop(on) { S.shop = on; $('shop').hidden = !on; $('house').classList.toggle('shopping', on); $('export').setAttribute('aria-expanded', on); $('export').textContent = on ? 'Back to the puppets' : 'Take it home'; if (on && S.partner) { S.partner = null; arm(false, true); speak(); } $('props').classList.toggle('on', on); size(); if (on) { drawShop(); $('shop').scrollTop = 0; } derive(); if (!on || !S.partner) tellNote(); perf(); if (on && innerWidth <= 820) $('shop').scrollIntoView({ block: 'start' }); }
   function drawShop() {
-    const tol = 0.05 * Math.pow(0.04, S.tol / 100), k = th.G ? Math.min(1, ((th.G.x1 - th.G.x0) * 0.8) / Math.max(1, feat.extent)) * th.s : 1; xp = build(cur, { mode: S.mode, tol, scale: k }); paintC(); paintW(); paintM();
+    const nerves = S.tol >= 90, tol = 0.05 * Math.pow(0.04, S.tol / 100), k = th.G ? Math.min(1, ((th.G.x1 - th.G.x0) * 0.8) / Math.max(1, feat.extent)) * th.s : 1; xp = build(cur, { mode: S.mode, tol, scale: k, sand: !nerves }); paintC(); paintW(); paintM();
     $('css').textContent = xp.css; $('js').textContent = xp.js; $('spring').textContent = xp.spring.code; $('costume-css').textContent = xp.css + '\n' + xp.spring.css;
-    $('facts').textContent = `${xp.stops} stops, ${xp.bytes} bytes. Timing never more than ${(xp.maxErr * 100).toFixed(1)}% off.${S.mode !== 'scale' && xp.drift >= 1 ? ` On screen it strays ${xp.drift.toFixed(0)}px from your hand at worst.` : ''}`;
+    $('facts').textContent = `${xp.sanded ? 'Shake sanded off. Full Fussiness keeps it. ' : ''}${xp.stops} stops, ${xp.bytes} bytes. Timing never more than ${(xp.maxErr * 100).toFixed(1)}% off.${S.mode !== 'scale' && xp.drift >= 1 ? ` On screen it strays ${xp.drift.toFixed(0)}px from your hand at worst.` : ''}`;
     $('verdict').textContent = `Off by ${(xp.spring.rms * 100).toFixed(1)}% on average, ${(xp.spring.max * 100).toFixed(0)}% at worst. ${verdict(xp, !!feat.hesitation)}`;
     const p = xp.curve.p, n = p.length - 1, hi = Math.max(1, ...p) + 0.06, lo = Math.min(0, ...p) - 0.06, Y = v => (126 - ((v - lo) / (hi - lo)) * 120).toFixed(1), XX = u => (4 + u * 352).toFixed(1), path = f => { let d = 'M'; for (let i = 0; i <= 160; i++) d += `${XX(i / 160)} ${Y(f(i / 160))}L`; return d.slice(0, -1); }, F = xp.curve.fit;
     $('graph').innerHTML = `<path d="M0 ${Y(0)}H360M0 ${Y(1)}H360" stroke="#8fd0bd" stroke-width="2"/><path d="${path(u => at(p, u * n))}" fill="none" stroke="#ffb087" stroke-width="9" stroke-linejoin="round"/><path d="${path(u => spring(u * n * cur.dt - F.delay, F.w, F.zeta))}" fill="none" stroke="#1f8c96" stroke-width="2.5" stroke-dasharray="7 5"/>` + (xp.curve.stops ? `<path d="M${xp.curve.stops.map(([t, v]) => XX(t) + ' ' + Y(v)).join('L')}" fill="none" stroke="#3b1426" stroke-width="2"/>${xp.curve.stops.map(([t, v]) => `<circle cx="${XX(t)}" cy="${Y(v)}" r="3.2" fill="#3b1426"/>`).join('')}` : '') + `<g font-family="Rethink Sans" font-size="13" font-weight="600"><text x="356" y="${Math.min(118, +Y(0) - 26)}" text-anchor="end" fill="#b34a12">your hand</text><text x="356" y="${Math.min(134, +Y(0) - 10)}" text-anchor="end" fill="#156a73">the spring</text></g>`;

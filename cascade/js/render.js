@@ -1,6 +1,6 @@
 // Draws whatever the game is, sixty times a second: lights, moving parts, and what happens on the glass.
 import * as T from './table.js';
-import { SKILL } from './game.js';
+import { SKILL, NOTCH } from './game.js';
 import { C, DISPLAY, TEXT, paintField, paintRails, text, wob } from './art.js';
 const { W, H, CX } = T, TAU = Math.PI * 2;
 
@@ -66,7 +66,7 @@ export class Renderer {
     for (const f of g.flippers) { c.save(); c.translate(f.x, f.y); c.rotate(f.a); c.beginPath(); c.arc(0, 0, f.r0, Math.PI / 2, -Math.PI / 2); c.arc(f.len, 0, f.r1, -Math.PI / 2, Math.PI / 2); c.closePath(); c.fillStyle = g.tilted ? C.brown : C.butter; c.fill(); c.lineWidth = 3; c.strokeStyle = C.ink; c.stroke(); c.beginPath(); c.moveTo(18, 0); c.lineTo(f.len - 4, 0); c.lineCap = 'round'; c.lineWidth = 5; c.strokeStyle = C.red; c.stroke(); c.beginPath(); c.arc(0, 0, 4.4, 0, TAU); c.fillStyle = C.ink; c.fill(); c.restore(); }
     // Plunger
     const d = g.pull * 34; c.fillStyle = C.ink; c.fillRect(498, 946 + d, 6, 60); c.beginPath(); c.moveTo(494, 948 + d); for (let i = 0; i <= 8; i++) c.lineTo(i % 2 ? 509 : 493, 950 + d + i * (44 - d) / 8); c.lineWidth = 2.6; c.strokeStyle = C.brown; c.stroke(); c.beginPath(); c.roundRect(487, 940 + d, 28, 9, 4); c.fillStyle = C.red; c.fill(); c.lineWidth = 2.2; c.strokeStyle = C.ink; c.stroke();
-    if (g.phase === 'serve' && g.bodies.some(b => b.lane && !b.auto)) { const h2 = 560 * g.pull; c.fillStyle = C.red; c.fillRect(486, 890 - h2, 32, h2); if (g.skillOn) { const y = 890 - 560 * SKILL[g.skill]; c.fillStyle = C.ink; c.fillRect(486, y - 1.5, 32, 3); c.beginPath(); c.roundRect(490, y - 12, 24, 24, 6); c.fillStyle = C.mustard; c.fill(); c.lineWidth = 2.2; c.strokeStyle = C.ink; c.stroke(); text(c, 'AUTO'[g.skill], 502, y + 1, 15, { font: DISPLAY }); } }
+    if (g.phase === 'serve' && g.bodies.some(b => b.lane && !b.auto)) { const h2 = 560 * g.pull; c.fillStyle = C.red; c.fillRect(486, 890 - h2, 32, h2); if (g.skillOn) { const y = 890 - 560 * SKILL[g.skill]; const near = Math.abs(g.pull - SKILL[g.skill]) <= NOTCH; c.fillStyle = near ? C.butter : C.ink; c.fillRect(486, y - 560 * NOTCH, 32, 1120 * NOTCH); c.beginPath(); c.roundRect(490, y - 12, 24, 24, 6); c.fillStyle = C.mustard; c.fill(); c.lineWidth = 2.2; c.strokeStyle = C.ink; c.stroke(); text(c, 'AUTO'[g.skill], 502, y + 1, 15, { font: DISPLAY }); } }
   }
 
   trails(c, g) { // foam

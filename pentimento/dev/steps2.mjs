@@ -1,0 +1,12 @@
+export default async ({ page, shot, sleep }) => {
+  await page.waitForSelector('html.ready', { timeout: 30000 }); await sleep(500);
+  const b = await page.locator('#paint').boundingBox(), P = (u, v) => [b.x + u * b.width, b.y + v * b.height];
+  const rub = async (pts, n = 14, up = true) => { await page.mouse.move(...P(...pts[0])); await page.mouse.down(); for (const p of pts.slice(1)) await page.mouse.move(...P(...p), { steps: n }); if (up) await page.mouse.up(); };
+  await page.evaluate(() => { const { S, poke } = __pent; S.dirt.fill(0); S.varnish.fill(0); poke(); });
+  await page.keyboard.press('4'); await rub([[.5, .5], [.55, .47], [.58, .5], [.62, .49], [.66, .5]], 6, false); await sleep(120); await shot('scalpel'); await page.mouse.up();
+  await page.keyboard.press('3'); await rub([[.3, .56], [.46, .56], [.3, .6], [.46, .62], [.36, .64], [.3, .58]], 10); await sleep(1800); await shot('gel');
+  await sleep(1200); await page.keyboard.press('2'); await rub([[.3, .56], [.46, .56], [.3, .6], [.46, .62], [.3, .58], [.45, .58], [.32, .62]], 10); await page.keyboard.press('3'); await rub([[.3, .56], [.46, .56], [.3, .6], [.46, .62], [.3, .58]], 10); await sleep(2800); await page.keyboard.press('2'); await page.keyboard.press('r'); await rub([[.3, .56], [.46, .56], [.3, .6], [.46, .62], [.3, .58], [.45, .58], [.32, .62], [.45, .6], [.3, .57], [.44, .6], [.32, .6]], 10, false); await shot('window'); await page.mouse.up();
+  console.log(JSON.stringify(await page.evaluate(() => __pent.known.t))); await page.evaluate(() => __pent.hang()); await sleep(1500); await shot('label');
+  await page.click('#back'); await page.evaluate(() => { const { S, CW, CH, poke } = __pent; S.over.fill(0); S.upper.fill(0); S.inter.fill(0); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (x > CW * .72) { S.upper[y * CW + x] = S.inter[y * CW + x] = 1; } poke(); }); await sleep(600);
+  await page.keyboard.press('2'); await page.keyboard.press('r'); await rub(Array.from({ length: 40 }, (_, i) => [i % 2 ? .3 : .12, .27 + (i % 5) * .012]), 4, false); await shot('damage'); await page.mouse.up(); await page.keyboard.press('7'); await rub([[.5, .5], [.98, .6]], 8, false); await sleep(900); await shot('rake'); await page.mouse.up(); await page.keyboard.press('6'); await page.keyboard.press('Tab'); await rub([[.12, .28], [.3, .29], [.12, .3], [.3, .31], [.14, .27]], 12); await shot('fill');
+};

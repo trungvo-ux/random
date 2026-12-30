@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pentimento</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:search" content="A tactile picture-cleaning game. Roll a cotton swab through soot and old varnish, lift later additions with a scalpel, shine an ultraviolet torch, and decide whether to dissolve a painting to reach the older one underneath. Two original procedurally painted canvases, a conservator's log that writes itself, and a museum label written from what you did.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Rethink+Sans:wght@500;700&family=Shantell+Sans:ital,wght@0,400..700;1,400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="room" aria-hidden="true"></div>
+<main id="app">
+  <header>
+    <h1>Pentimento</h1><p id="lot"></p>
+    <div class="corner"><button id="swap" type="button">The other canvas</button><button id="mute" type="button" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true"><path d="M4 10h5l7-6v20l-7-6H4z" fill="currentColor"/><path class="on" d="M19.5 9.5c2.6 2.4 2.6 6.6 0 9M22.5 6.5c4.3 4 4.3 11 0 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="off" d="M20 10l6 8M26 10l-6 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+  </header>
+  <section id="stage">
+    <div id="easel" aria-hidden="true"><i class="leg l"></i><i class="leg r"></i><i class="mast"></i></div>
+    <div id="work"><canvas id="paint" tabindex="0" role="application" aria-label="The painting. Arrow keys move the tool, hold space to work, 1 to 7 change tool, R turns the swab."></canvas><i id="ledge" aria-hidden="true"></i></div>
+  </section>
+  <div id="tools" role="radiogroup" aria-label="Tools"></div>
+  <div id="hand" aria-live="off"></div>
+  <aside id="log" aria-label="Conservator's log"><button id="logtab" type="button" aria-expanded="false">Log</button><ol id="lines" aria-live="polite"></ol><button id="hang" type="button">Hang it</button></aside>
+  <section id="gallery" aria-label="Museum label" hidden><article id="card" tabindex="-1"></article><div class="acts"><button id="back" type="button">Back to the easel</button><button id="other" type="button">The other canvas</button><button id="again" type="button">Start this one again</button></div><p id="seen"></p></section>
+</main>
+<canvas id="over" aria-hidden="true"></canvas>
+<div id="wait"><b>Fetching it from the van</b></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -11,9 +11,9 @@ const INHERITS = ['border-radius', 'opacity', 'z-index', 'filter', 'mix-blend-mo
 
 // Tickets: small missions, one at a time. `on` returns how much a hit counts towards `n`.
 export const TICKETS = [
-  { say: 'Hit 5 bumpers while square', n: 5, on: (g, e) => e.k === 'bumper' && g.css.is('border-radius', '0') },
-  { say: 'Make it pop: 12 bumpers', n: 12, on: (g, e) => e.k === 'bumper' },
+  { say: 'Hit 5 bumpers. They have opinions', n: 5, on: (g, e) => e.k === 'bumper' },
   { say: 'Client wants 2 ramps', n: 2, on: (g, e) => e.k === 'ramp' },
+  { say: 'Hit 5 bumpers while square', n: 5, on: (g, e) => e.k === 'bumper' && g.css.is('border-radius', '0') },
   { say: 'Hit 2 targets at opacity .15', n: 2, on: (g, e) => e.k === 'target' && g.css.is('opacity', '.15') },
   { say: 'Drop a fixed ball on purpose', n: 1, on: (g, e) => e.k === 'unfix' && e.early },
   { say: 'Use !important. Feel bad', n: 1, on: (g, e) => e.k === 'important' },
@@ -23,8 +23,10 @@ export const TICKETS = [
 ];
 
 // The first three quarters of the plunger is the delicate part: that is where the four lanes are. The rest is just hard.
-export const plunge = p => p < .75 ? 1370 + p / .75 * 110 : 1480 + (p - .75) * 1900;
-export const SKILL = [.56, .42, .29, .14];
+// Each lane has a detent, a notch the plunger settles into, so a release that is nearly right is right.
+export const SKILL = [.59, .445, .3, .155], NOTCH = .05;
+export const notch = p => SKILL.findIndex(s => Math.abs(p - s) <= NOTCH);
+export const plunge = p => { const n = notch(p); if (n >= 0) p = SKILL[n]; return p < .75 ? 1370 + p / .75 * 110 : 1480 + (p - .75) * 1900; };
 
 export class Game {
   constructor({ rnd = Math.random, inherited = [], balls = 3 } = {}) {
@@ -83,7 +85,7 @@ export class Game {
     const kick = p => { const s = p * (b.heavy ? .62 : 1) * (COLORS[this.css.value('background')]?.kick || 1), vn = b.vx * nx + b.vy * ny; if (vn < s) { b.vx += nx * (s - vn); b.vy += ny * (s - vn); } };
     if (c.bumper) {
       if (v < 20 || this.tilted) return; kick(640); const m = c.bumper; this.flash[m.id] = this.t; this.note('bumper', { id: m.id, x, y, nx, ny, v }); this.pay(20, x, y);
-      if (m.id === 'rotate') { const now = parseInt(this.css.value('rotate')) || 0; this.declare('rotate', now >= 30 ? '-15deg' : now + 15 + 'deg', x, y); } else this.declare(m.prop, m.value, x, y);
+      if (m.id === 'rotate') { const now = parseInt(this.css.value('rotate')) || 0; this.declare('rotate', Math.max(-30, Math.min(30, now + (nx < 0 ? 15 : -15))) + 'deg', x, y); } else this.declare(m.prop, m.value, x, y);
     } else if (c.sling) {
       if (v < 55 || this.tilted) return; kick(560); this.flash[c.id] = this.t; this.note('sling', { id: c.id, x, y, v }); this.pay(12, x, y); const k = Object.keys(COLORS); this.declare('background', k[(this.paint = (this.paint ?? -1) + 1) % k.length], x, y);
     } else if (c.target) {
@@ -129,7 +131,7 @@ export class Game {
     if (this.comboT > 0) this.comboT -= dt; if (this.tiltM > 0) this.tiltM = Math.max(0, this.tiltM - dt * .55);
     if (this.phase === 'play') { this.stats.time += dt; if (this.save > 0) this.save -= dt; for (const d of css.tick(dt) || []) this.emit('worn', { d }); }
     if (this.wizard) { const open = this.t % 4 < 3; if (open || !this.bodies.some(b => Math.abs(b.x - CX) < 42 && b.y > 420 && b.y < 535)) this.by.important.on = !open; }
-    if (this.pulling) this.pull = Math.min(1, this.pull + dt / 1.3);
+    if (this.pulling) { const was = notch(this.pull); this.pull = Math.min(1, this.pull + dt / 1.5); const n = notch(this.pull); if (n >= 0 && n !== was && this.skillOn) this.emit('notch', { i: n, lit: n === this.skill }); }
     for (const b of this.bodies) this.dress(b, dt);
     tick(this, (b, c, v, nx, ny) => this.hit(b, c, v, nx, ny));
     for (const b of [...this.bodies]) this.watch(b, dt);
@@ -140,11 +142,11 @@ export class Game {
   /** Turns the live rule into physics. This is the joke, so it had better be true. */
   dress(b, dt) {
     const { css } = this, col = COLORS[css.value('background')] || {}, wide = css.is('transform', 'scale(2)'), kids = this.bodies.length > 1;
-    b.box = css.is('border-radius', '0'); const want = R * (wide ? 2 : 1) * (kids ? .84 : 1); if (b.r > want) b.r = Math.max(want, b.r - 90 * dt); else if (b.r < want) b.r = b.squeezed ? Math.max(R * .84, b.r - 60 * dt) : Math.min(want, b.r + 60 * dt);
+    b.box = css.is('border-radius', '0'); const lanes = b.y > 670 && Math.abs(b.x - CX) > 120, want = R * (wide && !lanes ? 2 : 1) * (kids ? .84 : 1); if (b.r > want) b.r = Math.max(want, b.r - 90 * dt); else if (b.r < want) b.r = b.squeezed ? Math.max(R * .84, b.r - 60 * dt) : Math.min(want, b.r + 60 * dt);
     b.heavy = wide; b.mass = wide ? 4 : 1; b.weight = (wide ? 1.2 : 1) * (col.weight || 1); b.soft = (css.value('filter') ? .35 : 1) * (col.soft || 1);
     const lift = css.is('z-index', '9999'); b.high = lift || b.high && !this.isFree(b.x, b.y, b.r); b.tilt = b.lane ? 0 : (parseInt(css.value('rotate')) || 0) * Math.PI / 180; b.ax = 0; if (b.lane) return;
     const low = b.y > 690 ? .4 : 1; b.tilt *= low;                       // sideways effects ease off near the flippers, or slopes stop being slopes
-    const f = css.value('float'); if (f && f !== 'none') b.ax += (f === 'left' ? -420 : 420) * low; if (css.value('margin') && b.y < 660) b.ax += (CX - b.x) * 11 - b.vx * 1.4;
+    const f = css.value('float'); if (f && f !== 'none') b.ax += (f === 'left' ? -420 : 420) * Math.max(0, Math.min(1, (700 - b.y) / 160)); if (css.value('margin') && b.y < 660) b.ax += (CX - b.x) * 11 - b.vx * 1.4;
     if (b.hand) { b.hand.t += dt; const v = 16, dx = (b.hand.x - b.x) * v, dy = (b.hand.y - b.y) * v, m = Math.max(1, Math.hypot(dx, dy) / 1500); b.vx = dx / m; b.vy = dy / m; b.weight = 0; b.ax = 0; if (b.hand.t > 4) this.drop(); }
   }
   watch(b, dt) {
@@ -176,7 +178,7 @@ export class Game {
   }
   uncup(b) { const s = b.cup.s; b.cup = null; b.cool = .8; if (s.id === 'fixed' && this.css.is('position', 'fixed')) { b.fixed = { t: 0, y0: b.y, s: 0 }; this.emit('fixed'); return; } b.ghost = false; b.vx = s.kick[0]; b.vy = s.kick[1]; this.emit('kickout', { x: b.x, y: b.y }); }
   /** position: fixed. The ball stays on the glass; the table scrolls down the page and back. */
-  ride(b, dt) { const f = b.fixed, D = 4.2; f.t += dt; const k = Math.min(1, f.t / D); f.s = 440 * Math.sin(k * Math.PI) ** 2 * (k < .5 ? 1 : 1); b.y = f.y0 + f.s; if (k >= 1) this.unfix(b, false); }
+  ride(b, dt) { const f = b.fixed, D = 4.2; f.t += dt; const k = Math.min(1, f.t / D); f.s = (this.calm ? 90 : 440) * Math.sin(k * Math.PI) ** 2; b.y = f.y0 + f.s; if (k >= 1) this.unfix(b, false); }
   rail(b, dt) {
     const L = b.rail, { path } = L.r, p = T.railAt(path, Math.max(0, L.s)); L.v += (p.ty * G * .55 - L.v * .12) * dt; L.s += L.v * dt; b.vx = p.tx * L.v; b.vy = p.ty * L.v; b.w = L.v * .04; b.a += b.w * dt;
     if (L.s <= 0) { b.rail = null; b.ghost = false; b.x = L.r.x; b.y = L.r.y + 6; b.vx = 0; b.vy = 160; this.emit('fellback'); return; }

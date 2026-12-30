@@ -14,7 +14,7 @@ export class Flipper {
   get tipSpeed() { return Math.abs(this.w) * this.len; }
   step(dt) {
     // Solenoid: full current at once, then it builds. Let go early and the stroke dies early: that is a soft shot.
-    if (this.held) { if (this.w * this.dir < 9) this.w = 9 * this.dir; this.w += this.dir * 270 * dt; } else { if (this.w * this.dir > 0) this.w *= .5; this.w -= this.dir * 190 * dt; }
+    if (this.held) { if (this.w * this.dir < 15) this.w = 15 * this.dir; this.w += this.dir * 340 * dt; } else { if (this.w * this.dir > 0) this.w *= .5; this.w -= this.dir * 190 * dt; }
     this.a += this.w * dt; this.sinceTop += dt;
     const lo = Math.min(this.rest, this.up), hi = Math.max(this.rest, this.up);
     if (this.a <= lo || this.a >= hi) { const v = this.w; this.a = clamp(this.a, lo, hi); if (Math.abs(this.a - this.up) < 1e-6 && Math.abs(v) > 6) this.sinceTop = 0; this.w = 0; }
@@ -97,7 +97,7 @@ function slice(b, dt, colliders, flippers, onHit) {
   for (const f of flippers) capsule(b, f.x, f.y, f.cx, f.cy, f.len, f.r0, f.r1, (px, py, nx, ny, depth) => {
     const sx = -f.w * (py - f.y), sy = f.w * (px - f.x), moving = f.w * f.dir > 0;
     // Live catch: a flipper that reached the top a moment ago is still ringing, and swallows the ball.
-    const e = moving ? .3 : f.held && f.sinceTop < .05 ? .02 : .42;
+    const e = moving ? .05 : f.held && f.sinceTop < .05 ? .02 : .42;
     const v = resolve(b, px, py, nx, ny, depth, e, sx * (b.heavy ? .8 : 1), sy * (b.heavy ? .8 : 1)); if (v > 0) onHit?.(b, f, v, nx, ny);
   });
   // The safety net: the centre may never have crossed a wall, however the contacts above fought it out.

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Say What You Mean</title>
+<meta name="claude:search" content="Say What You Mean is a blank page where every word behaves like what it means. Type HEAVY and it dents the floor, BALLOON floats and squeaks, CAT walks along the tops of the others and pushes things off. Words are physical type: drag, throw and pinch them, and put them together, such as ice on fire or a very heavy balloon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1 class="sr">Say What You Mean</h1>
+  <canvas id="page" aria-hidden="true"></canvas>
+  <form id="form" autocomplete="off">
+    <label class="sr" for="say">Type a word and press Enter. With nothing typed, up and down choose a word on the page, Enter pokes it, left and right throw it.</label>
+    <input id="say" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" maxlength="80">
+    <button id="put" type="submit" hidden>Say it</button>
+  </form>
+  <p id="told" role="status" aria-live="polite">Say what you mean.</p>
+  <div id="ground">
+    <button id="copy" type="button">Copy the words</button>
+    <button id="sweep" type="button">Broom</button>
+    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    <p id="credit">Set in Gasoek One, SIL Open Font License</p>
+  </div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

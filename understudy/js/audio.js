@@ -9,10 +9,11 @@ export function makePit() {
   return {
     wake() {
       if (c) { if (c.state === 'suspended') c.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      c = new AC(); out = c.createGain(); out.gain.value = muted ? 0 : 0.55; const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 6; out.connect(k).connect(c.destination);
+      c = new AC(); out = c.createGain(); out.gain.value = muted ? 0 : 0.55; const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 6; const trim = c.createGain(); trim.gain.value = 0.75; out.connect(k).connect(trim).connect(c.destination);
       noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 700; f.Q.value = 2; const os = [0, 7.02, 12.05].map((n, i) => { const o = c.createOscillator(); o.type = i ? 'sawtooth' : 'triangle'; o.frequency.value = hz(n); const q = c.createGain(); q.gain.value = [0.5, 0.16, 0.12][i]; o.connect(q).connect(f); o.start(); return { o, r: Math.pow(2, n / 12) }; }); f.connect(g).connect(out); gl = { g, f, os };
     },
+    sleep(on) { if (c) (on ? c.suspend() : c.resume()).catch(() => {}); },
     mute(m) { muted = m; if (out) out.gain.setTargetAtTime(m ? 0 : 0.55, c.currentTime, 0.02); },
     strings(v) { if (!gl) return; const t = c.currentTime, k = clamp(v, 0, 1.3), f = 150 * Math.pow(2, k * 2.1); gl.g.gain.setTargetAtTime(k < 0.02 ? 0 : 0.05 + 0.17 * Math.min(1, k), t, k < 0.02 ? 0.09 : 0.03); gl.f.frequency.setTargetAtTime(420 + 2600 * k, t, 0.04); gl.os.forEach(q => q.o.frequency.setTargetAtTime(f * q.r, t, 0.035)); },
     timpani(v = 1) { if (!ok('t', 90)) return; const t = c.currentTime; tone('sine', 118, t, 0.003, 0.75 * v, 0.9, 68); tone('sine', 178, t, 0.003, 0.24 * v, 0.4, 104); hiss(t, 0.002, 0.3 * v, 0.09, 260, 0.8); },

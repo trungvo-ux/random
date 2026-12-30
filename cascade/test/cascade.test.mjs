@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import * as T from '../js/table.js';
 import { makeBody, makeFlippers, tick, TICK, VMAX, Flipper } from '../js/physics.js';
 import { Cascade, review, tuple, ID, INLINE } from '../js/cascade.js';
-import { Game } from '../js/game.js';
+import { Game, SKILL, NOTCH } from '../js/game.js';
 import { seeded } from '../js/bot.js';
 import { play } from '../dev/bot.mjs';
 
@@ -57,3 +57,7 @@ test('200 balls by a mediocre bot: no NaN, nobody stuck, sane times, valid sheet
   for (const s of r.g.sheets) { const m = s.match(/^\/\* [^*]+ \*\/\n\.ball \{\n([\s\S]+)\n\}$/); assert.ok(m, s); const seen = new Set(); for (const l of m[1].split('\n')) { const d = l.match(/^  ([a-z-]+): (.+?)( !important)?;$/); assert.ok(d && VALUE[d[1]]?.test(d[2]), l); assert.ok(!seen.has(d[1])); seen.add(d[1]); } assert.match(s, /display: none;\n\}$/); }
   assert.equal(typeof review(r.g.css, r.g.stats), 'string');
 });
+test('the skill shot is learnable: anywhere in the lit notch reaches the lit lane', () => {
+  SKILL.forEach((s, lane) => [-.7, 0, .7].forEach((o, k) => { const g = new Game({ rnd: seeded(k + 1) }); g.start(); g.skill = lane; run(g, .8); g.plunger(true); while (g.pull < s + o * NOTCH) g.step(); g.plunger(false); let hit = false; for (let i = 0; i < 240 * 4 && !hit; i++) { g.step(); hit = g.drain().some(e => e.k === 'skill'); } assert.ok(hit, `lane ${lane} at ${o}`); }));
+});
+test('a scale(2) ball gives up its size at the lane mouths instead of wedging there', () => { for (const x of [39, 77, 425, 463]) { const g = playing({ x, y: 690, r: 22 }); g.bodies[0].x = x; g.declare('transform', 'scale(2)', 0, 0); run(g, 1.6); assert.ok(g.bodies[0].y > 790 || g.bodies[0].y < 600 || g.saves, 'still at ' + g.bodies[0].x + ',' + g.bodies[0].y); } });

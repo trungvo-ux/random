@@ -7,6 +7,8 @@ line) you get the final stylesheet to copy, and a one-line review.
 Spell AUTO, spell MARGIN and drop F-L-E-X to light **Center a div**: get the ball into the box in the middle, through a door that opens and shuts, then nudge out the last few pixels.
 Score is a specificity: inline, ids, classes, elements, one byte each, so 256 classes make an id (old browsers really did this).
 
+The plunger has four detents, one per top lane: let go in the lit one for the skill shot.
+
 **Keys**: Z and / (or arrows, or Shifts) flip, Space plunges, Up nudges, X and . nudge sideways, Enter picks up a `cursor: grab` ball (arrows move it), P pauses, M mutes.
 **Touch**: hold to plunge, tap a half to flip, swipe up to nudge, drag a grabbable ball.
 

@@ -33,7 +33,7 @@ export class Audio {
       case 'climb': for (let i = 0; i < 9; i++) this.bell(i, .05, i * .045, .3); break; case 'ramp': [5, 7, 9].forEach((n, i) => this.bell(n, .12, i * .06)); break;
       case 'saucer': this.coil(.35, 70); [0, 2, 4, 5].forEach((n, i) => this.bell(n + 2, .09, .1 + i * .1, .4)); break; case 'kickout': case 'unfix': case 'search': this.coil(.5, 100); break;
       case 'fixed': this.tone(330, { d: 2.4, g: .05, to: 660, type: 'triangle' }); break;
-      case 'plunge': this.hiss({ d: .12, g: .3, f: 700 }); this.tone(80, { d: .18, g: .4, to: 240, type: 'triangle' }); break; case 'nudge': this.tone(62, { d: .16, g: .7, to: 40 }); if (e.warn) this.tone(160, { d: .3, g: .12, type: 'square', t: .05 }); break;
+      case 'notch': this.hiss({ d: .015, g: .22, f: e.lit ? 3200 : 1700 }); if (e.lit) this.bell(7, .08, 0, .2); break; case 'plunge': this.hiss({ d: .12, g: .3, f: 700 }); this.tone(80, { d: .18, g: .4, to: 240, type: 'triangle' }); break; case 'nudge': this.tone(62, { d: .16, g: .7, to: 40 }); if (e.warn) this.tone(160, { d: .3, g: .12, type: 'square', t: .05 }); break;
       case 'tilt': this.tone(150, { d: 1, g: .22, to: 40, type: 'sawtooth' }); break; case 'important': this.knock(); this.bell(10, .16, .06); break;
       case 'qualify': [0, 2, 4, 5, 7].forEach((n, i) => this.bell(n + 3, .13, i * .08)); break; case 'wizard': [0, 4, 5, 7, 9, 10].forEach((n, i) => { this.bell(n, .14, i * .11, 1.4); this.coil(.2); }); break;
       case 'shipped': case 'skill': [5, 7, 9, 12].forEach((n, i) => this.bell(n, .13, i * .07)); break; case 'saved': [4, 5, 7].forEach((n, i) => this.bell(n, .12, i * .09, .5)); break;

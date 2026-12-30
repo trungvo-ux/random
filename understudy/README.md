@@ -7,6 +7,7 @@ A miniature paper theatre that performs your hand. Drag a motion on the stage an
 - **Rail**: red sandbags trim, the knot stretches time, the yellow disc scrubs, Steady hand smooths.
 - **Two-hander**: the current take becomes part one and plays while you record part two.
 - **Take it home**: CSS keyframes with a fitted `linear()`, `offset-path`, separate x and y, or scale; a fitted spring with its error; Web Animations code. The preview runs the exact CSS shown.
+  A shaky take is steadied before fitting (it says so); Fussiness at full keeps every tremble.
 - **Rope** beside the stage: curtain and next act (four). **Posters**: saved in localStorage.
 
 ## Files
