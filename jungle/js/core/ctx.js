@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const base = new URL('../../assets/', import.meta.url);
+// Meshes are packed as base64 in .json by dev/pack.mjs; see there for why.
+async function bytes(path) { const r = await fetch(new URL(path + '.json', base)); if (!r.ok) throw new Error(`${path}: ${r.status}`); const s = atob((await r.json()).base64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
 
 export function createCtx({ renderer, scene, camera, layout, quality, onProgress = () => {} }) {
   const gltf = new GLTFLoader(), texLoader = new THREE.TextureLoader(), cache = new Map(), aniso = Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy());
@@ -11,9 +13,9 @@ export function createCtx({ renderer, scene, camera, layout, quality, onProgress
   return {
     THREE, renderer, scene, camera, layout, quality,
     // GLB files hold geometry, skeletons and clips only. Pictures are separate files, because the page's frame may refuse blob: fetches.
-    glb: path => once(path, async () => { const r = await fetch(new URL(path, base)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return gltf.parseAsync(await r.arrayBuffer(), ''); }),
+    glb: path => once(path, async () => gltf.parseAsync(await bytes(path), '')),
     json: path => once(path, async () => (await fetch(new URL(path, base))).json()),
-    buffer: path => once(path, async () => (await fetch(new URL(path, base))).arrayBuffer()),
+    buffer: path => once(path, () => bytes(path)),
     tex: (path, { srgb = false, repeat = false, flipY = false, mips = true } = {}) => once(path + srgb + repeat + flipY, async () => {
       const t = await texLoader.loadAsync(new URL(path, base).href); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = flipY; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       if (!mips) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }),
