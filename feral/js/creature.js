@@ -55,7 +55,7 @@ export function createCreature(genome) {
     else if (step === 'radio') { sq.kick(-1.4 * soft); } else if (step === 'stepper') { const d = part.kickSide || 1; roll.kick(-d * 1.4 * soft); sq.kick(d * 1.8 * soft); }
     else if (step === 'input') sq.kick(-.5 * soft);
   };
-  const norm = v => step === 'toggle' || step === 'checkbox' ? !!v : step === 'slider' ? clamp(+v || 0) : step === 'radio' ? clamp(Math.round(+v || 0), 0, 2) : step === 'stepper' ? clamp(Math.round(+v || 0), 0, 9) : step === 'input' ? String(v ?? '').slice(0, 24) : max(0, Math.floor(+v || 0));
+  const norm = v => step === 'spinner' ? clamp(+v || 0) : step === 'toggle' || step === 'checkbox' ? !!v : step === 'slider' ? clamp(+v || 0) : step === 'radio' ? clamp(Math.round(+v || 0), 0, 2) : step === 'stepper' ? clamp(Math.round(+v || 0), 0, 9) : step === 'input' ? String(v ?? '').slice(0, 24) : max(0, Math.floor(+v || 0));
   const push = () => { part.val.to(-.21); part.release = .1; part.val.kick(-4); sq.kick(-3.2 * S.soft); mouthOpen.kick(9); eye.top.kick(-9); };
   const control = {
     range: RANGES[step],

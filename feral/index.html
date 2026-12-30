@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feral</title>
+<meta name="claude:search" content="A 3D wildlife reserve where interface components have gone wild. Toggles, sliders, checkboxes and spinners live in a meadow as toy-like animals that still work: flip the toggle for night, drag the slider for wind, type a word and it grows in the grass. Pick two up and drop one on the other to breed hybrids, tune their springs, and copy any of them home as a working component.">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  #splash { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #8fc64a; color: #14361f; font: 400 clamp(64px, 15vw, 190px)/1 Shrikhand, Georgia, serif; transition: opacity .7s, transform .9s cubic-bezier(.6, 0, .2, 1); }
+  #splash span { animation: breathe 1.6s ease-in-out infinite alternate; transform-origin: 50% 90%; }
+  #splash.gone { opacity: 0; pointer-events: none; }
+  @keyframes breathe { to { transform: scale(1.03, .94); } }
+  @media (prefers-reduced-motion: reduce) { #splash span { animation: none; } }
+  #herd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  canvas { cursor: default; } canvas.grab { cursor: grab; } canvas.grabbing { cursor: grabbing; }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="splash"><span>Feral</span></div>
+<ul id="herd" aria-label="Animals in the reserve"></ul>
+<div id="guide"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
