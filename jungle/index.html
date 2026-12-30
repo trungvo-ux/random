@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hold Still</title>
+<meta name="claude:search" content="Hold Still is a photoreal 3D stealth game set in a rainforest. You are a crashed pilot who must find a fuel can, a battery and a propeller, fit them to a boat and leave, while jaguars, panthers, caimans and an anaconda hunt by sound. Walk on moss instead of dry leaves, throw stones to mislead them, hide in thickets and run under thunder. Play in first or third person with a keyboard, a gamepad or two thumbs.">
+<meta name="theme-color" content="#10231b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Asap:wght@500;600;700&family=Bahiana&display=swap">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/jsm/" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud"></div>
+<!-- The first words stand here so there is something to read before any script has run; screens.js takes over the same markup. -->
+<main id="screens" class="open"><section class="screen title"><div class="title-words"><h1><span>Hold</span><span>Still</span></h1><p class="sub">Your plane is in a tree. The boat is on the river, missing three parts. Eight animals can hear you walk.</p><div class="go"><button type="button" class="big start" disabled><span class="start-text">Growing</span></button></div></div></section></main>
+<noscript>The jungle is made of JavaScript. Without it there is only this sentence.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

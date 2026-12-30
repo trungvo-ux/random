@@ -1,0 +1,3 @@
+export default async ({ page, shot }) => { await page.waitForFunction('window.ready', null, { timeout: 170000 }); const L = { 
+  a: { x: -98, z: 34, yaw: 1.2, state: 'alert' }, b: { x: -116, z: 62, yaw: -.6, state: "stalk", speed: .5, sec: 3, cam: [.9, .55, 3], fov: 34 }, c: { s: 'panther', x: 38, z: 96, yaw: .4, state: 'alert', cam: [1.6, .8, 2.4] }, d: { x: -58, z: 46, yaw: -1.2, state: 'chase', speed: 7, cam: [2.2, .7, 3.4] }, e: { s: 'panther', x: -18, z: 72, yaw: 2, state: 'stalk', speed: .5, cam: [1.3, .5, 2.6] } };
+  for (const k of (process.env.SETS || 'a,b,c').split(',')) { console.log(k, await page.evaluate(a => scene1(a), L[k])); await shot(k); } };

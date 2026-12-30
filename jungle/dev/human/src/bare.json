@@ -1,0 +1,33 @@
+{
+ "kind": "ara-character",
+ "version": 1,
+ "params": {
+  "name": "bare",
+  "gender": 1,
+  "ageYears": 36,
+  "muscle": 0.74,
+  "weight": 0.46,
+  "height": 0.55,
+  "proportions": 0.8,
+  "caucasian": 1,
+  "african": 0.12,
+  "asian": 0.1,
+  "skin": "middleage_caucasian_male",
+  "hair": "short01",
+  "facialHair": "none",
+  "top": "none",
+  "bottom": "none",
+  "outfit": "none",
+  "shoes": "none",
+  "hat": "none",
+  "accessories": [],
+  "detail": "medium",
+  "rig": "game",
+  "restPose": "A",
+  "eyes": "brown",
+  "underwear": true,
+  "teeth": "none",
+  "tongue": false,
+  "faceShapes": false
+ }
+}

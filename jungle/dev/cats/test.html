@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;overflow:hidden;background:#222}</style>
+<script type=importmap>{"imports":{"three":"../../vendor/three.module.min.js","three/addons/":"../../vendor/jsm/"}}</script>
+<script type=module>
+import { bench } from '../harness.js'; import * as THREE from 'three'; import { createCat } from '../../js/actors/cat.js';
+const q = new URLSearchParams(location.search), tier = q.get('tier') || 'medium', flat = !q.has('hills');
+const b = await bench({ tier }); const { ctx, renderer, scene, camera } = b; if (flat) ctx.layout = { ...ctx.layout, heightAt: () => 0 };
+renderer.toneMappingExposure = +(q.get('exp') || .8);
+ctx.u.sunDir.value.set(4, 7, 5).normalize(); const sun = scene.children.find(o => o.isDirectionalLight); if (q.has('back')) { sun.position.set(-2, 4, -6); ctx.u.sunDir.value.copy(sun.position).normalize(); } sun.shadow.camera.left = sun.shadow.camera.bottom = -2.5; sun.shadow.camera.right = sun.shadow.camera.top = 2.5; sun.shadow.bias = -.0005; sun.shadow.normalBias = .01; sun.shadow.mapSize.set(1536, 1536); scene.add(sun.target);
+const gc = document.createElement('canvas'); gc.width = gc.height = 256; const g2 = gc.getContext('2d'); g2.fillStyle = '#4d4a3c'; g2.fillRect(0, 0, 256, 256); g2.strokeStyle = '#625e4d'; g2.strokeRect(0, 0, 256, 256); const gt = new THREE.CanvasTexture(gc); gt.wrapS = gt.wrapT = 1000; gt.repeat.set(160, 160); gt.colorSpace = 'srgb'; gt.anisotropy = 8;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40, flat ? 1 : 200, flat ? 1 : 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: gt, roughness: 1 })); ground.receiveShadow = true; scene.add(ground);
+if (!flat) { const p = ground.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ctx.layout.heightAt(p.getX(i), p.getZ(i))); ground.geometry.computeVertexNormals(); }
+window.THREE = THREE; window.B = b; window.cats = {}; const mk = async s => { const c = createCat(ctx, { species: s, variant: +(q.get('v') || 1) }); await c.ready; scene.add(c.object); c.object.visible = false; return cats[s] = c; }; await mk('jaguar'); await mk('panther');
+// run a cat for `sec` at a speed and state from the origin along +Z, then draw it. cam is relative to the animal.
+window.H = (x, z) => ctx.layout.heightAt(x, z);
+window.pose = ({ s = 'jaguar', state = 'walk', speed = 0, sec = 1, turn = 0, cam = [3.2, .7, .1], at = [0, .42, -.05], fov = 34, look = null, w, h, strike, fresh = true, x = 0, z = 0, yaw = 0 } = {}) => {
+  for (const k in cats) cats[k].object.visible = k === s; const c = cats[s], o = c.object; if (fresh) { o.position.set(x + 50, 0, z); c.set({ state, look: null }); c.update(.02, camera); o.position.set(x, H(x, z), z); o.rotation.y = yaw; } c.set({ state, speed, turn, look: look && new THREE.Vector3(...look) }); if (strike) c.strike(new THREE.Vector3(...strike));
+  const dt = 1 / 60; camera.fov = fov; if (w) { renderer.setSize(w, h); camera.aspect = w / h; } camera.updateProjectionMatrix();
+  const place = () => { const a = o.rotation.y, R = v => new THREE.Vector3(v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)).add(o.position); camera.position.copy(R(cam)); camera.lookAt(R(at)); camera.updateMatrixWorld(); sun.target.position.copy(o.position); sun.position.copy(o.position).addScaledVector(ctx.u.sunDir.value, 9); }; place();
+  for (let t = 0; t < sec - 1e-6; t += dt) { o.rotation.y += turn * dt; o.position.x += Math.sin(o.rotation.y) * speed * dt; o.position.z += Math.cos(o.rotation.y) * speed * dt; o.position.y = H(o.position.x, o.position.z); place(); c.update(dt, camera); }
+  if (sec <= 0) c.update(0, camera); if (!q.has('hills')) ground.position.set(Math.round(o.position.x / .25) * .25, 0, Math.round(o.position.z / .25) * .25); renderer.render(scene, camera); return renderer.info.render.triangles;
+};
+// many frames on one sheet
+window.sheet = (list, cols, w, h) => { const c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(list.length / cols) * h; const g = c.getContext('2d'); g.font = '12px sans-serif'; list.forEach((p, i) => { pose({ ...p, w, h }); g.drawImage(renderer.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h); g.fillStyle = '#fff'; g.fillText(p.name || '', (i % cols) * w + 6, Math.floor(i / cols) * h + 14); }); document.querySelectorAll('canvas').forEach(e => e.style.display = 'none'); c.style.cssText = 'position:absolute;left:0;top:0'; document.querySelector('#sh')?.remove(); c.id = 'sh'; document.body.append(c); };
+if (q.has('pose')) pose(JSON.parse(q.get('pose'))); window.ready = true;
+</script>

@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf8><script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js","three/addons/":"../../vendor/jsm/"}}</script><body style="margin:0;overflow:hidden"><script type="module">
+// the cats where they live: real light, ground, plants and post
+import { patchChunks, createAtmosphere } from '../../js/world/atmosphere.js'; patchChunks(); import { bench } from '../harness.js'; import { createGround } from '../../js/world/ground.js'; import { createPost } from '../../js/world/post.js'; import { createCat } from '../../js/actors/cat.js';
+const Q = new URLSearchParams(location.search), b = await bench({ tier: Q.get('tier') || 'medium', lights: false }), { THREE, ctx, renderer, scene, camera, layout } = b; window.THREE = THREE;
+try { const atmo = await createAtmosphere(ctx); scene.add(atmo.group); const ground = await createGround(ctx); scene.add(ground.group); let flora = null; if (!Q.has('bare')) { flora = await (await import('../../js/world/flora.js')).createFlora(ctx); scene.add(flora.group); }
+  const post = createPost(ctx), cats = {}; for (const s of ['jaguar', 'panther']) { cats[s] = createCat(ctx, { species: s, variant: 1 }); await cats[s].ready; scene.add(cats[s].object); }
+  // cam: [side, up, ahead] from the animal, in its own frame
+  window.scene1 = ({ s = 'jaguar', x, z, yaw = 0, state = 'walk', speed = 0, sec = 1.5, cam = [2, .9, 2.6], at = [0, .45, .2], fov = 40, look = null, turn = 0 }) => {
+    for (const k in cats) cats[k].object.visible = k === s; const c = cats[s], o = c.object, back = speed * sec; x -= Math.sin(yaw) * back; z -= Math.cos(yaw) * back; o.position.set(x, layout.heightAt(x, z), z); o.rotation.y = yaw; c.set({ state, speed, look }); camera.fov = fov; camera.updateProjectionMatrix();
+    for (let t = 0; t < sec; t += 1 / 60) { o.position.x += Math.sin(o.rotation.y) * speed / 60; o.position.z += Math.cos(o.rotation.y) * speed / 60; o.position.y = layout.heightAt(o.position.x, o.position.z); c.update(1 / 60, camera); }
+    const a = yaw, R = v => new THREE.Vector3(v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)).add(o.position); camera.position.copy(R(cam)); camera.position.y = Math.max(camera.position.y, layout.heightAt(camera.position.x, camera.position.z) + .25); camera.lookAt(R(at)); camera.updateMatrixWorld(true); c.update(.001, camera);
+    ctx.u.time.value = 12; for (let i = 0; i < 2; i++) { flora?.update(.5, camera, o.position); ground.update(.016, camera); atmo.update(.016, camera, o.position, { rain: 0, flash: 0, wind: .3 }); } post.setSize(innerWidth, innerHeight, 1); for (let i = 0; i < 3; i++) post.render(.3); return renderer.info.render.triangles; };
+  window.ready = true; } catch (e) { console.error(e.stack || e); window.ready = 'err'; }
+</script>

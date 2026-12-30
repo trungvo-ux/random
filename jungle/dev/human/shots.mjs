@@ -1,0 +1,2 @@
+// node tools/shot.mjs jungle/dev/human/test.html --steps jungle/dev/human/shots.mjs  with JOB="name|js" (js runs in the page; several jobs separated by ;;)
+export default async ({ page, shot }) => { await page.waitForFunction('window.ready', null, { timeout: 90000 }); for (const j of process.env.JOB.split(';;')) { const [n, js] = j.split('|||'); const r = await page.evaluate(js.trim()); if (r !== undefined && r !== null) console.log(n.trim(), JSON.stringify(r)); await shot(n.trim()); } };

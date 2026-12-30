@@ -1,0 +1,29 @@
+// What every part of the game is handed: three, the renderer, the layout, asset helpers and a few shared uniforms.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const base = new URL('../../assets/', import.meta.url);
+
+export function createCtx({ renderer, scene, camera, layout, quality, onProgress = () => {} }) {
+  const gltf = new GLTFLoader(), texLoader = new THREE.TextureLoader(), cache = new Map(), aniso = Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy());
+  let asked = 0, got = 0; const track = p => { asked++; onProgress(got, asked); return p.finally(() => onProgress(++got, asked)); };
+  const once = (key, make) => cache.get(key) || (cache.set(key, track(make())), cache.get(key));
+  return {
+    THREE, renderer, scene, camera, layout, quality,
+    // GLB files hold geometry, skeletons and clips only. Pictures are separate files, because the page's frame may refuse blob: fetches.
+    glb: path => once(path, async () => { const r = await fetch(new URL(path, base)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return gltf.parseAsync(await r.arrayBuffer(), ''); }),
+    json: path => once(path, async () => (await fetch(new URL(path, base))).json()),
+    buffer: path => once(path, async () => (await fetch(new URL(path, base))).arrayBuffer()),
+    tex: (path, { srgb = false, repeat = false, flipY = false, mips = true } = {}) => once(path + srgb + repeat + flipY, async () => {
+      const t = await texLoader.loadAsync(new URL(path, base).href); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = flipY; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (!mips) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }),
+    // Shared uniforms: put the same object in your material's uniforms and it stays in step.
+    u: {
+      time: { value: 0 },
+      wind: { value: new THREE.Vector3(.8, .35, .6) },            // xz direction, y strength 0..1
+      sunDir: { value: new THREE.Vector3(.45, .62, .64).normalize() },   // towards the sun
+      sunColor: { value: new THREE.Color(1, .86, .66) },
+      push: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }  // xyz position, w radius: bodies that part the leaves. 0 is the player
+    }
+  };
+}
