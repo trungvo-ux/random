@@ -1,0 +1,33 @@
+// Tiny walk grid used by the plan and the tests: body radius .38, step .46, height 1.83 (crouch 1.37). Cells hold several floor levels.
+export const R = .38, STEP = .46, TALL = 1.83;
+export function rampTop(r, x, z) { const { min: a, max: b } = r, k = r.dir === '+x' ? (x - a[0]) / (b[0] - a[0]) : r.dir === '-x' ? (b[0] - x) / (b[0] - a[0]) : r.dir === '+z' ? (z - a[2]) / (b[2] - a[2]) : (b[2] - z) / (b[2] - a[2]); return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, k)); }
+export function build(L, cell = .2) {
+  const [X0, , Z0] = L.bounds.min, [X1, , Z1] = L.bounds.max, W = Math.round((X1 - X0) / cell) + 1, H = Math.round((Z1 - Z0) / cell) + 1, nodes = [], at = Array.from({ length: W * H }, () => []);
+  const all = [...L.boxes, ...L.ramps.map(r => ({ ...r, ramp: r }))];
+  // disc against rectangle
+  const near = (b, x, z, r) => { const dx = Math.max(b.min[0] - x, 0, x - b.max[0]), dz = Math.max(b.min[2] - z, 0, z - b.max[2]); return dx * dx + dz * dz < r * r; };
+  const top = (b, x, z) => b.ramp ? rampTop(b.ramp, Math.min(b.max[0], Math.max(b.min[0], x)), Math.min(b.max[2], Math.max(b.min[2], z))) : b.max[1];
+  const bin = new Map(), key = (i, j) => i * 1000 + j; for (const b of all) for (let i = Math.floor((b.min[0] - 1) / 4); i <= Math.floor((b.max[0] + 1) / 4); i++) for (let j = Math.floor((b.min[2] - 1) / 4); j <= Math.floor((b.max[2] + 1) / 4); j++) { const k = key(i, j); (bin.get(k) || bin.set(k, []).get(k)).push(b); }
+  const local = (x, z) => bin.get(key(Math.floor(x / 4), Math.floor(z / 4))) || [];
+  function free(x, y, z, h = TALL, step = STEP, r = R) { for (const b of local(x, z)) if (near(b, x, z, r - 1e-6)) { const t = top(b, x, z), lo = b.min[1]; if (t > y + step + 1e-6 && lo < y + h - 1e-6) return false; } return true; }
+  const topMax = 7;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = X0 + i * cell, z = Z0 + j * cell, hs = new Set();
+    for (const b of local(x, z)) if (b.tag !== 'clip' && near(b, x, z, b.ramp ? 1e-3 : .3)) { const t = top(b, x, z); if (t <= topMax) hs.add(+t.toFixed(3)); }
+    for (const y of hs) if (free(x, y, z)) { const n = { x, y, z, i, j, id: nodes.length }; nodes.push(n); at[j * W + i].push(n); } }
+  const D = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  // up: how high one may go in one move (step for walking, 1.37 for a jump). Falls are free.
+  function* next(n, up = STEP) { for (const [dx, dz] of D) { const i = n.i + dx, j = n.j + dz; if (i < 0 || j < 0 || i >= W || j >= H) continue; for (const m of at[j * W + i]) { const dy = m.y - n.y; if (dy > up || dy < -STEP && !free(m.x, m.y, m.z, n.y - m.y + TALL)) continue; if (dy > STEP && !free(n.x, m.y, n.z)) continue; yield [m, Math.hypot(dx, dz) * cell]; } } }
+  const nearest = (x, z, y = 0) => { let best = null, bd = 1e9; for (const n of nodes) { const d = (n.x - x) ** 2 + (n.z - z) ** 2 + 4 * (n.y - y) ** 2; if (d < bd) { bd = d; best = n; } } return best; };
+  function flood(s, up) { const seen = new Uint8Array(nodes.length), q = [s]; seen[s.id] = 1; for (let k = 0; k < q.length; k++) for (const [m] of next(q[k], up)) if (!seen[m.id]) { seen[m.id] = 1; q.push(m); } return seen; }
+  // Dijkstra field from a set of starts (walking, small drops allowed). Any-angle lengths come from smoothing in path().
+  function field(starts, up) { const d = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1), heap = []; const push = (id, v) => { let k = heap.length; heap.push([v, id]); while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= heap[k][0]) break; [heap[c], heap[k]] = [heap[k], heap[c]]; k = c; } } return t; };
+    for (const s of starts) { d[s.id] = 0; push(s.id, 0); } while (heap.length) { const [v, id] = pop(); if (v > d[id]) continue; for (const [m, c] of next(nodes[id], up)) { const nv = v + c; if (nv < d[m.id] - 1e-6) { d[m.id] = nv; prev[m.id] = id; push(m.id, nv); } } } return { d, prev }; }
+  const clear = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / .1); let y = a.y; for (let k = 1; k <= n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; let g = -9; for (const q of local(x, z)) if (near(q, x, z, 1e-3)) { const t = top(q, x, z); if (t <= y + STEP && t > g) g = t; } if (y - g > .3 || !free(x, g, z)) return false; y = g; } return Math.abs(y - b.y) < .3; };
+  function path(a, b, f) { f ||= field([a]); if (!isFinite(f.d[b.id])) return null; let p = [b], k = b.id; while (f.prev[k] >= 0) { k = f.prev[k]; p.push(nodes[k]); } p.reverse(); const out = [p[0]]; let i = 0; while (i < p.length - 1) { let j = Math.min(p.length - 1, i + 160); while (j > i + 1 && !clear(p[i], p[j])) j -= Math.max(1, (j - i) >> 3); out.push(p[j]); i = j; } let len = 0; for (let q = 1; q < out.length; q++) len += Math.hypot(out[q].x - out[q - 1].x, out[q].z - out[q - 1].z, out[q].y - out[q - 1].y); out.len = len; return out; }
+  // bullets and eyes
+  function ray(ox, oy, oz, dx, dy, dz, max) { let best = max; for (const b of all) { if (b.tag === 'clip') continue; let t0 = 0, t1 = best; const o = [ox, oy, oz], d = [dx, dy, dz]; let ok = true; for (let k = 0; k < 3 && ok; k++) { if (Math.abs(d[k]) < 1e-9) { if (o[k] <= b.min[k] || o[k] >= b.max[k]) ok = false; } else { let a = (b.min[k] - o[k]) / d[k], c = (b.max[k] - o[k]) / d[k]; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 >= t1) ok = false; } } if (!ok) continue; if (b.ramp) { let hit = Infinity; for (let s = 0; s <= 24; s++) { const t = t0 + (t1 - t0) * s / 24; if (oy + dy * t <= rampTop(b.ramp, ox + dx * t, oz + dz * t)) { hit = t; break; } } if (hit < best) best = hit; } else if (t0 < best) best = t0; } return best; }
+  const sight = (a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); return ray(...a, d[0] / l, d[1] / l, d[2] / l, l) >= l - 1e-3; };
+  return { nodes, at, W, H, cell, next, nearest, flood, field, path, free, ray, sight, top, all, near, X0, Z0 };
+}
+export const zoneAt = (L, x, y, z) => { let best = null, bv = 1e9; for (const q of L.zones) if (x >= q.min[0] && x <= q.max[0] && y >= q.min[1] && y <= q.max[1] && z >= q.min[2] && z <= q.max[2]) { const v = (q.max[0] - q.min[0]) * (q.max[1] - q.min[1]) * (q.max[2] - q.min[2]); if (v < bv) { bv = v; best = q.name; } } return best; };

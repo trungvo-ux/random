@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}</style><script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js", "three/addons/": "../../vendor/jsm/" } }</script>
+<script type=module>
+import * as THREE from 'three'; import { createCtx } from '../../js/core/ctx.js'; import { TIERS } from '../../js/core/quality.js'; import { createLayout } from '../../js/layout.js'; import { createLight, patchChunks } from '../../js/world/light.js'; import { createMap } from '../../js/world/map.js';
+const Q = new URLSearchParams(location.search), tier = Q.get('tier') || 'high', renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = +(Q.get('exp') || .62); document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(+(Q.get('fov') || 62), innerWidth / innerHeight, .05, 400), layout = createLayout(), ctx = createCtx({ renderer, scene, camera, layout, quality: TIERS[tier] });
+const light = await createLight(ctx), map = await createMap(ctx); scene.add(light.group, map.group); light.bakeShadows(map.group); console.log('map', JSON.stringify(map.stats));
+window.view = (x, y, z, yaw, pitch = 0) => { camera.position.set(x, y, z); camera.lookAt(x + Math.sin(yaw) * Math.cos(pitch), y + Math.sin(pitch), z + Math.cos(yaw) * Math.cos(pitch)); camera.updateMatrixWorld(); light.update(.016, camera); map.update(.016, camera); renderer.render(scene, camera); return renderer.info.render; };
+window.view(0, 1.63, 29, Math.PI); window.THREE = THREE; window.G = { map, scene, renderer, light }; window.ready = true;
+</script>

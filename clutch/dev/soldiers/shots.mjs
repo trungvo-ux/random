@@ -1,0 +1,18 @@
+// node tools/shot.mjs clutch/dev/soldiers/test.html --size WxH --steps clutch/dev/soldiers/shots.mjs    SHEET=name
+import fs from 'node:fs'; const N = (process.env.SHEET || 'line').split(','), who = (process.env.WHO || 'atk0,def0').split(',');
+const deg = a => a.map(d => d), SH = {
+  line: [who.map(w => ({ who: w, t: .4, weapon: w[0] === 'a' ? 'marten' : 'heron' })), 0],
+  back: [who.map(w => ({ who: w, t: .4, cam: { yaw: 205 }, weapon: w[0] === 'a' ? 'marten' : 'heron' })), 0],
+  face: [who.map(w => ({ who: w, t: .4, weapon: 'knife', cam: { yaw: 22, dist: 1.5, h: 1.62, at: 1.56, fov: 22 } })), 0],
+  run: [[0, 45, 90, 135, 180, -90].flatMap(d => [0, 1, 2, 3, 4, 5].map(i => ({ who: who[0], dir: d, v: 5.5, t: 1 + i * .1, slip: i === 5, cam: { yaw: 60, dist: 3.4 } }))), 6],
+  walk: [[0, 90, 180, -90].flatMap(d => [0, 1, 2, 3, 4, 5].map(i => ({ who: who[0], dir: d, v: 2.8, t: 1 + i * .12, slip: i === 5, cam: { yaw: 60, dist: 3.4 } }))), 6],
+  crouch: [[[0, 0], [0, 1.9], [90, 1.9], [180, 1.9]].flatMap(([d, v]) => [0, 1, 2, 3].map(i => ({ who: who[0], dir: d, v, crouch: 1, t: 1 + i * .15, slip: i === 3, hit: i === 3, cam: { yaw: [50, 90, 0, 60][i], dist: 3, at: .7 } }))), 4],
+  hit: [[0, 1].flatMap(c => [-60, 0, 55].flatMap(p => [90, 0].map(y => ({ who: who[0], crouch: c, pitch: p, hit: true, t: .8, cam: { yaw: y, dist: 3.4, at: .9 - c * .2 } })))), 6],
+  hold: [['marten', 'hornet', 'wren', 'longcase', 'bellows', 'knife', 'he', 'bomb'].flatMap(g => [25, 90, -60].map(y => ({ who: who[0], weapon: g, t: .8, cam: { yaw: y, dist: 2.1, at: 1.25, h: 1.45 } }))), 6],
+  reload: [['marten', 'wren'].flatMap(g => [.08, .2, .32, .45, .6, .7, .82, .95].map(u => ({ who: who[0], weapon: g, reload: 2.5, t: 2.5 * u, cam: { yaw: 50, dist: 2.2, at: 1.2, h: 1.4 } }))), 8],
+  acts: [[...[.05, .15, .3].map(t => ({ who: who[0], draw: .6, t })), ...[.1, .3, .4, .55].map(t => ({ who: who[0], weapon: 'he', ev: [[0, { pin: { kind: 'he' } }], [.2, { type: 'throw', pin: null }]], t: .2 + t - .16 })), { who: who[0], ev: [[.2, { blind: 1 }]], t: .8 }, { who: who[0], weapon: 'bomb', set: { act: { kind: 'plant', t: 1, len: 3 } }, t: 1 }, { who: who[1] || who[0], set: { act: { kind: 'defuse', t: 1, len: 3 } }, t: 1 }, ...[.08, .2, .35].map(t => ({ who: who[0], weapon: 'knife', ev: [[0, { type: 'swing' }]], t })), ...[.4, .6, 1.0].map(t => ({ who: who[0], jump: 1, v: 5, t })), { who: who[0], ev: [[.5, { type: 'hurt', dx: 0, dz: -1, part: 'head' }]], t: .58 }, { who: who[0], ev: [[.5, { type: 'hurt', dx: 1, dz: 0, part: 'chest' }]], t: .58 }].map(c => ({ ...c, cam: { yaw: 60, dist: 3.3 } })), 6],
+  death: [[[0, -1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 1], [-1, 0, 1, 0], [0, -1, 1, 1], [0, 1, 0, 0, 1]].flatMap(([dx, dz, head, k, cr], j) => [.15, .35, .55, .8, 1.2, 2.6].map(t => ({ who: who[j % who.length], seed: j * 3 + 1 + k, crouch: cr || 0, v: k ? 3 : 0, ev: [[.4, { type: 'kill', dx, dz, head: !!head }]], t: .4 + t, cam: { yaw: 70, dist: 4, h: 1.5, at: .6 } }))), 6],
+  far: [[[10, 0], [20, 0], [30, 0], [40, 0]].flatMap(([d]) => who.map(w => ({ who: w, t: .9, v: 4, cam: { dist: d, h: 1.6, at: 1, fov: 14, yaw: 40 } }))), 0],
+  tall: [who.map(w => ({ who: w, t: .5, weapon: w[0] === 'a' ? 'marten' : 'heron', cam: { yaw: 28, dist: 2.6, at: .95, h: 1.3, fov: 42 } })), 0],
+};
+export default async ({ page, shot }) => { await page.waitForFunction(() => window.ready, null, { timeout: 180000 }); for (const n of N) { const [c, k] = SH[n]; const r = await page.evaluate(([c, k]) => sheet(c, k), [c, k || who.length]); console.log(n, JSON.stringify(r.filter(x => x.slip).map(x => x.slip)), JSON.stringify(r.slice(0, 2))); await shot(n); } };

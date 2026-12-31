@@ -1,0 +1,2 @@
+// As snap.mjs, with an iPhone's insets pretended. INSET="top right bottom left"
+export default async ({ page, shot, sleep }) => { const [t, r, b, l] = (process.env.INSET || '59 0 34 0').split(' '); await page.addStyleTag({ content: `:root { --st: ${t}px !important; --sr: ${r}px !important; --sb: ${b}px !important; --sl: ${l}px !important; }` }); for (const n of (process.env.SNAP || 'live').split(',')) { await page.evaluate(n => window.stage(n), n); await sleep(+(process.env.WAIT || 900)); await shot(n); } };

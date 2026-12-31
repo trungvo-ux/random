@@ -1,0 +1,3 @@
+export default async ({ page, shot, sleep }) => { await page.waitForFunction('window.ready', null, { timeout: 400000 }); const J = (f, a) => page.evaluate(f, a);
+  console.log(JSON.stringify(await J(() => ({ warmMs, ...info(), spawns: layout.spawns.atk[0], bounds: layout.bounds, sites: layout.sites.map(s => s.center), open: (() => { const r = []; for (let x = -34; x < 36; x += 4) for (let z = -34; z < 36; z += 4) { let m = 99; for (let a = 0; a < 8; a++) { const h = world.ray(x, 1.6, z, Math.sin(a * .785), 0, Math.cos(a * .785), 40); m = Math.min(m, h ? h.t : 40); } const f = world.ray(x, 1.6, z, 0, -1, 0, 3); if (m > 5 && f) r.push([x, z, +m.toFixed(1), +f.y.toFixed(1), light.sunAt(x, 1.6, z)]); } return r; })() }))));
+  await shot('a'); };

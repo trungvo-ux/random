@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Clutch</title>
+<meta name="claude:search" content="Clutch is a first-person, round-based bomb defusal game, five against five, you and nine bots. Attack as the Jackals or defend as the Wardens in Saltgate, an old walled salt-trading town. Buy weapons between rounds, learn the recoil, throw smoke and flash grenades, plant the bomb or defuse it. Play with mouse and keyboard, a gamepad or two thumbs.">
+<meta name="theme-color" content="#141838">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&display=swap">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/jsm/" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud"></div>
+<div id="thumbs"></div>
+<!-- The first words stand here so there is something to read before any script has run; screens.js takes over the same markup. -->
+<main id="screens" class="open"><section class="screen title"><h1>Clutch</h1><div class="flags" style="--s:.64"><div class="flag atk on"><div class="pickside"><b style="font-stretch:135%">Jackals</b><span class="job">Carry the bomb in</span></div></div><div class="flag def"><div class="pickside"><b style="font-stretch:50%">Wardens</b><span class="job">Keep the bomb out</span></div></div><button type="button" class="play" disabled><b>Opening</b></button></div></section></main>
+<noscript>Five against five, one bomb, and all of it is JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

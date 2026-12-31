@@ -1,0 +1,2 @@
+// node tools/shot.mjs clutch/dev/guns/shot.html --steps clutch/dev/guns/shots.mjs   with GUNS="marten:left marten:fp heron:left:zoom=3&zm=.1"
+export default async ({ page, shot }) => { const base = page.url().split('?')[0]; for (const j of (process.env.GUNS || 'marten:fp').split(' ')) { const [id, v, x = ''] = j.split(':'); await page.goto(`${base}?id=${id}&view=${v}&${x}`); await page.waitForFunction('window.ready', null, { timeout: 90000 }); await shot(id + '-' + v + (x ? '-' + x.replace(/\W+/g, '') : '')); } };

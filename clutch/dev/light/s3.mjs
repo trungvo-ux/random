@@ -1,0 +1,4 @@
+// the gun in hand crossing from sun to shade, at three spots along Mid; and the middle tiers compile
+export default async ({ page, shot, sleep }) => { for (let i = 0; i < 240; i++) { if (await page.evaluate(() => window.ready)) break; await sleep(500); }
+  const sp = await page.evaluate(() => { for (let z = 30; z > 4; z -= .5) { let last = null, lx = 0; for (let x = -9; x < 9; x += .2) { const free = !light.sunAt(x, 40, z) || [0,1].every(k => light.ambientAt(x, 1.6, z).sky > .5); const s = light.sunAt(x, 1.55, z); if (last !== null && s !== last && free && light.sunAt(x + (s ? 1 : -1), 1.55, z) && !light.sunAt(x + (s ? -1.4 : 1.4), 1.55, z) && z < 15) return [x, z, s ? 1 : -1]; last = s; } } return null; }); console.log('edge', JSON.stringify(sp));
+  for (const [n, o] of [['a', -1.3], ['b', -.1], ['c', .8]]) { await page.evaluate(([sp, o]) => { view(sp[0] + o * sp[2], 1.63, sp[1], 215, -3); step(4); }, [sp, o]); await shot(n); } };

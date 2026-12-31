@@ -1,0 +1,3 @@
+export default async ({ page, shot }) => { await page.waitForFunction('window.ready', null, { timeout: 400000 }); const J = (f, a) => page.evaluate(f, a);
+  await J(() => { view(30, 1.63, 13, 180, 0); instantSmoke(31, 0, 5, 3); doll(30, 0, -1.5, 0x203040); step(3); shoot(180, 0); step(1); }); await shot('a'); await J(() => step(8)); await shot('a2'); await J(() => { shoot(183, 0, { r: .25 }); shoot(177, 1); shoot(175, -2); view(26, 1.63, 11, 160, 0); step(1); }); await shot('b');
+  await J(() => { step(30); view(30, 1.63, 13, 180, 0); nade('he', 30.4, .2, 8.6); S.nades.at(-1).t = 1.59; step(3); }); await shot('h0'); for (const n of [3, 8, 40, 20, 20]) { await J(n => step(n), n); await shot('h' + n); } };

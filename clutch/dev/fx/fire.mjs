@@ -1,0 +1,4 @@
+export default async ({ page, shot }) => { await page.waitForFunction('window.ready', null, { timeout: 400000 }); const J = (f, a) => page.evaluate(f, a);
+  await J(() => { reset(); hold(null); doll(29.4, 0, 3); view(31, 1.63, 11.5, 183, -6); step(1); nade('fire', 31, .9, 5, 0, -3, 0); step(3); }); await shot('f0'); for (const n of [4, 10, 30, 60]) { await J(n => step(n), n); await shot('f' + n); } console.log(JSON.stringify(await J(() => info()))); await J(() => step(130)); await shot('fend');
+  await J(() => { reset(); view(-14, 1.63, 10, 90, -4); step(1); nade('flash', -8, 1.2, 10); S.nades.at(-1).t = 1.59; step(1); }); await shot('fl1'); await J(() => step(2)); await shot('fl2'); await J(() => step(8)); await shot('fl3');
+  await J(() => { reset(); view(31, 1.63, 12.5, 183, 0); step(1); nade('he', 31, .1, 4); S.nades.at(-1).t = 1.59; step(1); }); await shot('he1'); for (const n of [1, 2, 4, 10, 40]) { await J(n => step(n), n); await shot('he' + n + 'b'); } };

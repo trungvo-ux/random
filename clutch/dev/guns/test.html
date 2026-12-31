@@ -1,0 +1,8 @@
+<!doctype html><script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js", "three/addons/": "../../vendor/jsm/" } }</script><body><script type="module">
+import { bench } from '../harness.js'; import { createGuns } from '../../js/actors/guns.js';
+const q = new URLSearchParams(location.search), b = await bench({ tier: q.get('tier') || 'medium' }), { THREE, scene, camera, frame, ctx } = b, guns = createGuns(ctx); await guns.ready;
+const ids = (q.get('ids') || 'wren,magpie,anvil,hornet,swift,marten,heron,longcase,bellows,knife,he,flash,smoke,fire,bomb,kit').split(','), lod = q.get('lod') || 'view', W = 4;
+ids.forEach((id, i) => { const g = guns.make(id, { lod }); g.rotation.y = Math.PI / 2; g.position.set((i % W) * 1.15, -(i / W | 0) * .45, 0); scene.add(g); });
+camera.fov = 30; camera.updateProjectionMatrix(); camera.position.set(1.9, -.7, 5); camera.lookAt(1.9, -.7, 0); scene.children.forEach(o => o.isDirectionalLight && o.position.set(2, 5, 6));
+await guns.settled?.(); frame(); window.ready = true;
+</script>

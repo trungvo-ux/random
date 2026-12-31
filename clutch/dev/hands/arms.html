@@ -1,0 +1,8 @@
+<!doctype html><script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js", "three/addons/": "../../vendor/jsm/" } }</script><body><script type="module">
+import { bench } from '../harness.js'; import { loadArms } from '../../js/actors/viewmodel/arms.js';
+const q = new URLSearchParams(location.search), { THREE, scene, camera, renderer, ctx } = await bench({ tier: 'high' }), look = q.get('look') || 'jackal', A = await loadArms(ctx), g = new THREE.Group(); scene.add(g);
+const P = (q.get('pose') || '0,0,0,10,10,10,12,8,0,10,12,8,0,10,12,8,0,10,12,8,0').split(',').map(Number), V = THREE.Vector3; let i = 0;
+const views = [['R', 0, 0, 1, 0, 1, 0], ['R', 0, 0, 1, 0, -1, 0], ['L', 0, 0, 1, 0, -1, 0], ['R', 0, 0, 1, 1, 0, 0]]; const { frame } = await import('../../js/actors/viewmodel/arms.js');
+for (const [s, fx, fy, fz, nx, ny, nz] of views) { const a = A.arm(s), r = new THREE.Quaternion(); frame(r, a.f, a.n, new V(fx, fy, fz), new V(nx, ny, nz)); a.set(new V(.27 - i * .17, 0, 0), r, new V(.27 - i * .17, 0, -1), P); g.add(await A.mesh(look, s, a)); i++; }
+g.rotation.y = 0; camera.fov = 24; camera.up.set(0, 0, 1); camera.position.set(0, 1.12, .02); camera.lookAt(0, 0, .02); camera.updateProjectionMatrix(); scene.children.forEach(o => { if (o.isDirectionalLight) { o.position.set(1.5, 3, 1.5); o.intensity = 3; } }); renderer.render(scene, camera); renderer.render(scene, camera); window.ready = true;
+</script>

@@ -1,0 +1,12 @@
+<!doctype html><script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js", "three/addons/": "../../vendor/jsm/" } }</script><script type="module">
+// Grey-box contact sheet: eye views of the raw boxes.
+import { bench } from '../harness.js'; import { rampTop } from './grid.mjs';
+const { THREE, scene, camera, layout: L, renderer } = await bench(); const col = { plaster: 0xd8b88c, stone: 0xc4ae86, brick: 0xb58760, wood: 0x8a5a30, metal: 0x5f7074, sheet: 0x6f8a84, dirt: 0xb89a70, tile: 0xcfa070, cloth: 0xc9c2b0, sandbag: 0xa8966c };
+const m = {}, mat = k => m[k] ||= new THREE.MeshStandardMaterial({ color: col[k] || 0xff00ff, roughness: 1 }), add = (g, k) => { const o = new THREE.Mesh(g, mat(k)); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+for (const b of L.boxes) if (b.tag !== 'clip') { const s = [0, 1, 2].map(i => b.max[i] - b.min[i]); add(new THREE.BoxGeometry(...s), b.mat).position.set(...[0, 1, 2].map(i => (b.max[i] + b.min[i]) / 2)); }
+for (const r of L.ramps) { const n = 9, X = r.dir[1] === 'x'; for (let i = 0; i < n; i++) { const a = r.min[X ? 0 : 2], w = (r.max[X ? 0 : 2] - a) / n, c = a + w * (i + .5), h = rampTop(r, X ? c : 0, X ? 0 : c) - r.min[1]; const o = add(new THREE.BoxGeometry(X ? w : r.max[0] - r.min[0], h, X ? r.max[2] - r.min[2] : w), r.mat); o.position.set(X ? c : (r.min[0] + r.max[0]) / 2, r.min[1] + h / 2, X ? (r.min[2] + r.max[2]) / 2 : c); } }
+const sun = scene.children.find(o => o.isDirectionalLight); Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, far: 160 }); sun.position.set(...L.sun).multiplyScalar(80); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.001;
+const V = [[0, 1.63, 14.8, 0, -8], [30, 1.63, 13, 31, -14], [31, 1.63, -18.4, 31, 10], [16, 3.23, -16, 23, -27], [24.6, 3.23, -27.4, 14, -17], [-30.2, 1.63, -12, -24, -24], [-19, 1.63, -26.2, -31, -16], [-28, 4, -28, -23, -15], [-13, 1.63, 0, -13, -14], [-8, 1.63, -20, 12, -21], [-3, 1.63, 30, 9.5, 25], [-24, 1.63, 17, -24, 5]];
+const W = innerWidth, H = innerHeight, c = 3, r = 4, w = W / c, h = H / r; renderer.setScissorTest(true); renderer.autoClear = false; renderer.clear(); camera.fov = 62; camera.aspect = w / h; camera.updateProjectionMatrix();
+V.forEach((v, i) => { const x = i % c * w, y = H - h * (1 + (i / c | 0)); renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[1] - .1, v[4]); renderer.clear(); renderer.render(scene, camera); }); window.ready = true;
+</script>

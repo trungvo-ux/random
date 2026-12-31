@@ -1,0 +1,4 @@
+<!doctype html><script type="importmap">{ "imports": { "three": "../../vendor/three.module.min.js", "three/addons/": "../../vendor/jsm/" } }</script><body><script type="module">
+import { bench } from '../harness.js'; import { createGuns } from '../../js/actors/guns.js'; const { THREE, ctx } = await bench({}), g = createGuns(ctx); await g.ready; const ids = 'marten,heron,longcase,swift,hornet,wren,he,knife,kit,bomb,bellows'.split(','), o = ids.map(i => g.make(i, { lod: 'view' })); await new Promise(r => setTimeout(r, 4000));
+o.forEach((r, i) => { for (const n of ['bolt', 'pin', 'mag', 'keypad']) { const m = r.getObjectByName(n); if (!m) continue; const b = new THREE.Box3().setFromObject(m), f = v => v.toArray().map(x => x.toFixed(3)).join(); if (!b.isEmpty()) console.log(ids[i], n, f(b.min), '|', f(b.max)); } let t = 0; r.traverse(m => m.isMesh && (t += (m.geometry.index?.count || 0) / 3)); console.log(ids[i], 'tris', t); }); window.ready = true;
+</script>

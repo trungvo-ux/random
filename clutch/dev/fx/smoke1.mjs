@@ -1,0 +1,4 @@
+export default async ({ page, shot }) => { await page.waitForFunction('window.ready', null, { timeout: 400000 }); const J = (f, a) => page.evaluate(f, a);
+  console.log(await J(() => { const r = []; for (let x = -34; x < 36; x += 2) for (let z = -34; z < 36; z += 2) { const f = world.ray(x, 1.9, z, 0, -1, 0, 3); if (f && light.sunAt(x, f.y + .1, z)) r.push(x + ',' + z); } return r.join(' '); }));
+  await J(() => { doll(1.5, 0, 14.2); doll(-3, 0, 17); view(0, 1.63, 26, 180, 0); nade('smoke', 0, 1.5, 18, 0, 0, 0); step(20); }); for (const n of [4, 8, 10, 12, 20, 60]) { await J(n => step(n), n); await shot('g' + n); }
+  await J(() => { view(6, 1.63, 20, 230, 5); step(2); }); await shot('side'); await J(() => { view(0, 1.63, 18.4, 200, 0); step(2); }); await shot('in'); await J(() => { view(-1, 1.63, 21.6, 190, 0); step(2); }); await shot('edge'); console.log(JSON.stringify(await J(() => info()))); };
