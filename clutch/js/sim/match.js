@@ -112,7 +112,7 @@ export function createMatch(layout, opts = {}) {
     const usePress = press('use'); let locked = frozen;
     if (!frozen) act(p, cmd, usePress, dt); if (p.act) locked = true;
     // legs
-    const fell = movePlayer(world, p, cmd, topSpeed(p), dt, locked, emit, S.t); if (fell && it.kind === 'gun') p.landPen = Math.max(p.landPen, it.land * fell);
+    const fell = movePlayer(world, p, p.act ? { ...cmd, crouch: true } : cmd, topSpeed(p), dt, locked, emit, S.t); if (fell && it.kind === 'gun') p.landPen = Math.max(p.landPen, it.land * fell);
     if (p.landV > FALL_SAFE) hurt(p, null, 'fall', [{ part: 'leg', raw: (p.landV - FALL_SAFE) / (FALL_DEAD - FALL_SAFE) * 100 }], 1, { x: p.x, y: p.y, z: p.z, dx: 0, dy: -1, dz: 0, plain: true }); if (!p.alive) return;
     if (p.y < world.bounds.min[1] - 6) { die(p, null, 'fall', 'leg', { dx: 0, dy: -1, dz: 0 }); return; }
     // hands
@@ -175,7 +175,7 @@ export function createMatch(layout, opts = {}) {
       const f = world.floorAt(p.x, p.z, p.y, .6); if (f && Math.abs(f.y - p.y) < .6) p.y = f.y; for (let r = 0; !world.fits(p.x, p.y, p.z) && r < 40; r++) { p.x = s.x + Math.cos(r * 2.4) * (.2 + r * .06); p.z = s.z + Math.sin(r * 2.4) * (.2 + r * .06); }
       const w = best(p); hold(p, w, itemIn(p, w), true); p.scope = 0; p.scopeT = 0; Object.assign(p.prev, { x: p.x, y: p.y, z: p.z, eyeY: p.eyeY, yaw: p.yaw, pitch: 0, crouch: 0, punchYaw: 0, punchPitch: 0 }); }
     const c = P.filter(p => p.side === 'atk'), who = c[Math.floor(rnd() * c.length)]; who.inv.bomb = true; S.bomb = Object.assign(S.bomb || {}, { state: 'carried', carrier: who.id, planter: null, x: who.x, y: who.y, z: who.z, vx: 0, vy: 0, vz: 0, site: null, left: rules.bomb, defuser: null, beep: 0, no: undefined, noT: 0, rest: false });
-    if (S.sudden) for (const p of P) p.money = rules.suddenMoney; setPhase('freeze', rules.freeze); emit({ type: 'roundStart', round: S.round, sudden: S.sudden }); if (bots) bots.roundStart();
+    if (S.sudden) for (const p of P) p.money = rules.suddenMoney; S.skip = 0; setPhase('freeze', rules.freeze); emit({ type: 'roundStart', round: S.round, sudden: S.sudden }); if (bots) bots.roundStart();
   }
   let tookOver = false;
   function endRound(winSide, reason) {
@@ -222,7 +222,7 @@ export function createMatch(layout, opts = {}) {
     spot(dt); if (!P[S.me].alive) { if (S.spec === null ? S.t - S.meDeadT > 1.2 : !P[S.spec].alive) spectate(); S.canTakeOver = !tookOver && (S.phase === 'live' || S.phase === 'planted') && P.some(p => p.alive && p.team === P[S.human].team); } else { S.spec = null; S.canTakeOver = false; }
     if (bots) { const l = fresh; fresh = []; for (const e of l) bots.hear(e); } else fresh.length = 0; stepping = false;
   }
-  const api = { state: S, world, nav: null, items: ITEMS, rules, alpha: 0, buy, canBuy, takeOver, spectate, setReady() { if (S.phase === 'freeze') S.clock = Math.min(S.clock, .5); },
+  const api = { state: S, world, nav: null, items: ITEMS, rules, alpha: 0, buy, canBuy, takeOver, spectate, setReady() { if (S.phase === 'freeze' && S.clock > .5) { S.skip = S.clock - .5; S.clock = .5; } },
     drain() { const q = queue; queue = []; return q; },
     /** Where the grenade in the human's hand would go: {lands, path, t} or null. */
     preview(id = S.me) { const p = P[id]; return p.alive && p.pin ? predictThrow(world, { x: p.x, y: p.y + p.eyeY, z: p.z }, p.yaw, p.pitch, p.pin.mode, p.pin.kind, p) : null; },

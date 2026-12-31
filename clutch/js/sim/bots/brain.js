@@ -48,7 +48,7 @@ export function think(b, env) {
   if (now > b.nextLook) { b.nextLook = now + .22; chooseGaze(b, env); }
   hands(b, env, c, w);
 }
-function runTask(b, env, t) { const { P } = b, now = env.now; if (!t.p) { halt(b); return; } if (t.wait && now < t.wait) { halt(b); b.holding = false; return; }
+function runTask(b, env, t) { const { P } = b, now = env.now; if (!t.p) { halt(b); return; } if (t.wait && now < t.wait - (t.frz ? env.S.skip || 0 : 0)) { halt(b); b.holding = false; return; }
   if (t.via && t.viaAt < t.via.length) { const v = t.via[t.viaAt], n = t.via[t.viaAt + 1] || t.p; if (d2(P, v) < 3.2 || d2(P, n) < d2(v, n) * .8) t.viaAt++; else { go(b, env, v, { near: 2.5 }); b.holding = false; return; } }
   const d = d2(P, t.p), there = d < (t.near || .5) && Math.abs(P.y - t.p.y) < 1.2; if (!there || (b.move.goal && !b.move.done && d > .3)) { if (b.holding && d > 1.1) b.holding = false; go(b, env, t.p, { near: Math.min(.3, t.near || .3) }); if (d > 1.1) return; }
   if (there && !b.holding && ['hold', 'plant', 'defuse', 'follow'].includes(t.kind)) { b.holding = true; b.settled = now; if (t.kind === 'hold') settle(b, env); else b.angles = []; } b.spotCrouch = !!t.crouch && b.holding && !b.exposedCrouch; }

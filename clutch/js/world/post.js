@@ -10,7 +10,7 @@ export function createPost(ctx) {
   const ext = n => { try { return !!gl.getExtension(n); } catch { return false; } }; const hdr = ext('EXT_color_buffer_float') | ext('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType; ext('OES_texture_float_linear');
   let maxS = 0; try { const s = gl.getInternalformatParameter(gl.RENDERBUFFER, hdr === THREE.HalfFloatType ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES); maxS = s && s.length ? s[0] : 0; } catch {}
   const mk = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(w, h, { type: hdr, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }); t.texture.generateMipmaps = false; return t; }, near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-  const main = mk(4, 4, { depthBuffer: true, samples: Math.min(q.msaa, maxS) }); if (full) { main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); main.depthTexture.minFilter = main.depthTexture.magFilter = THREE.NearestFilter; }
+  const main = mk(4, 4, { depthBuffer: true, samples: Math.min(q.msaa, maxS) }); { main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); main.depthTexture.minFilter = main.depthTexture.magFilter = THREE.NearestFilter; }
   const N = full ? 5 : 4, down = Array.from({ length: N }, () => mk(4, 4)), upT = Array.from({ length: N - 1 }, () => mk(4, 4)), eye = [mk(1, 1, near), mk(1, 1, near)], ghost = mk(4, 4), ao = full ? [mk(4, 4, { type: THREE.UnsignedByteType }), mk(4, 4, { type: THREE.UnsignedByteType })] : null, vol = full ? [mk(4, 4), mk(4, 4)] : null;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad); qs.matrixWorldAutoUpdate = false;
   const M = (fs, u, defines = {}, vs = VS) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: u, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }), V = v => ({ value: v }), v2 = () => V(new THREE.Vector2());
@@ -54,7 +54,7 @@ export function createPost(ctx) {
       vec3 bl=texture2D(tB,uv).rgb; col=mix(col,bl,.055); 
       float out0=smoothstep(sR-.004,sR+.010,rr)*scope; if(out0>0.) col=mix(col,bl*.035,out0);
       col*=vE; if(flash>.002){ vec3 g=texture2D(tG,vUv-c*.012*(1.-flash)).rgb*vE; col=mix(col,g*1.25+.10,smoothstep(.0,.42,flash)*.72); }
-      col=agx(col); float l=L(col); col+=mix(vec3(-.010,.000,.018),vec3(.014,.004,-.014),smoothstep(.10,.42,l)); col=mix(vec3(l),col,1.07); col=mix(col,col*col*(3.-2.*col),.60);
+      col=agx(col); float l=L(col); col+=mix(vec3(-.010,.000,.018),vec3(.006,.002,-.004),smoothstep(.10,.42,l)); col=mix(vec3(l),col,.90); col=mix(col,col*col*(3.-2.*col),.60);
       if(scope>.001){ float e=smoothstep(sR*.84,sR,rr)*scope; col=mix(col,col*vec3(.965,1.,.985),scope); col*=1.-.55*e*e*(1.-out0)-.0; col=mix(col,col*.55,out0); }
       l=L(col); col=mix(col,vec3(l)*vec3(1.02,.99,.96),low*.42+hurt*.12); col=mix(col,vec3(l)*vec3(.94,.98,1.04)*.82,dead*.92);
       float vig=1.-r2*.26-dead*r2*.55; col*=clamp(vig,0.,1.); float rim=smoothstep(.05,.62,r2); col=mix(col,vec3(.60,.05,.03)*(.12+l*.95),clamp(rim*(hurt*.62+low*(.22+.08*sin(time*5.2))),0.,.9));
@@ -71,6 +71,7 @@ export function createPost(ctx) {
     if (full) { ip.value.copy(camera.projectionMatrixInverse); proj.value.copy(camera.projectionMatrix); inv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); cam.value.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(fw.value);
       mAO.uniforms.tD.value = mVol.uniforms.tD.value = main.depthTexture; mAO.uniforms.px.value.set(1 / W, 1 / H).multiplyScalar(2); pass(mAO, ao[0]); mAOb.uniforms.t.value = ao[0].texture; mAOb.uniforms.px.value.set(1 / ao[0].width, 1 / ao[0].height); pass(mAOb, ao[1]);
       pass(mVol, vol[0]); mVolb.uniforms.t.value = vol[0].texture; mVolb.uniforms.px.value.set(1 / vol[0].width, 1 / vol[0].height); pass(mVolb, vol[1]); mAir.uniforms.tA.value = ao[1].texture; mAir.uniforms.px.value.set(1 / vol[1].width, 1 / vol[1].height); mAir.uniforms.tV.value = cu.tV.value = vol[1].texture; renderer.autoClear = false; pass(mAir, main); }
+    ctx.fx?.composite?.(renderer, main, main.depthTexture, camera);   // smoke, dust, tracers: soft against the depth of the world, behind the gun
     if (overlay?.scene && overlay.camera) { const o = overlay.scene; if (o.environment !== scene.environment) { o.environment = scene.environment; o.environmentIntensity = scene.environmentIntensity; } if (!o.fog) o.fog = scene.fog; renderer.autoClear = false; renderer.setRenderTarget(main); renderer.clearDepth(); P[55] = .5; renderer.render(o, overlay.camera); P[55] = 0; }
     renderer.autoClear = true;
     if (!warm || fx.flash > last + .12) { warm = true; mCopy.uniforms.t.value = main.texture; pass(mCopy, ghost); } last = fx.flash; // the last thing seen

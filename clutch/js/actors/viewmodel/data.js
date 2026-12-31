@@ -1,8 +1,8 @@
 // Where each item sits in view and how each hand meets it. Metres and degrees. View space: +X the player's left, +Y up, +Z ahead. Gun space: see dev/guns/NODES.md.
 // A hold gives two directions in the space of the thing held: f = from wrist to knuckles, n = out of the palm; `at` is the point the palm settles on.
 // dev/hands/solve.html slides the palm until it touches, closes the fingers round the real mesh and writes grips.js.
-const pistolR = { f: [-.26, -.20, .95], n: [.95, .02, .27], at: [-.004, .004, -.012], back: .5, thumb: [.021, .040, .030], index: 'trigger' };
-const pistolL = { f: [-.12, -.34, .93], n: [-.97, -.10, -.16], at: [.030, -.012, .016], thumb: [.024, .034, .050], curl: [.8, 1.0, 1.0], hand: true };
+const pistolR = { f: [-.62, -.25, .74], n: [.74, 0, .67], at: [.004, .006, -.024], reach: .060, back: 0, thumb: [.022, .034, .040], index: 'trigger' };
+const pistolL = { f: [-.28, -.42, .87], n: [-.94, -.04, -.32], at: [.032, -.018, .016], fix: [16, 55, 0, 2, 4], curl: [1.1, 1.0, .8], hand: true };
 const rifleR = { f: [-.24, -.24, .94], n: [.95, .04, .25], at: [-.004, .0, -.014], back: .5, thumb: [.020, .030, .018], index: 'trigger' };
 const guard = (y, o = {}) => ({ f: [-.50, .06, .86], n: [.10, .98, .0], at: [0, y, 0], node: 'gripL', thumb: [.034, .014, .035], ...o });
 const magL = (y = -.09, z = 0, o = {}) => ({ f: [-.10, .20, .97], n: [-.98, .0, -.10], at: [.012, y, z], node: 'mag', thumb: [-.004, y + .045, z - .024], ...o });
