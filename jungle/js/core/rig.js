@@ -17,7 +17,8 @@ export function createRig(ctx, human) {
       const p = S.player, dying = S.phase !== 'play'; t += dt; if (view !== mode) { view = mode; fresh = true; } trauma = Math.max(0, trauma - dt * .9);
       const cp = Math.cos(look.pitch), sp = Math.sin(look.pitch), fx = Math.sin(look.yaw), fz = Math.cos(look.yaw), base = human.object.position;
       if (mode === 'first') {
-        human.eye(eye); const want = eye.y; eyeY = fresh ? want : damp(eyeY, want, dying ? 30 : 16, dt); lens(p.running ? 70 : p.aim > .3 ? 58 : 64); camera.position.set(eye.x, Math.max(eyeY, p.depth > 1 ? .16 : -9), eye.z);
+        human.eye(eye); const want = eye.y; eyeY = fresh ? want : damp(eyeY, want, dying ? 30 : 16, dt); lens(p.running ? 70 : p.aim > .3 ? 58 : 64); const nod = dying ? 0 : clamp((-look.pitch - .3) / 1.1, 0, 1), out = .19 * nod * (2 - nod); // looking down carries the eyes out over the chest, as a neck does
+        camera.position.set(eye.x + fx * out, Math.max(eyeY - .05 * nod, p.depth > 1 ? .16 : -9), eye.z + fz * out);
         roll = damp(roll, dying ? 1.1 : -p.moveX * .012, dying ? 3 : 6, dt); dir.set(fx * cp, sp, fz * cp); camera.lookAt(tmp.copy(camera.position).add(dir)); camera.rotateZ(roll);
       } else {
         const crouch = p.stance === 'crouch', aim = p.aim; h = fresh ? 1.45 : damp(h, dying ? .7 : p.stance === 'swim' ? 1.75 : crouch ? 1.02 : 1.5, 7, dt); side = damp(side, aim > .3 ? .62 : crouch ? .5 : .46, 7, dt); lens(aim > .3 ? 40 : p.running ? 53 : 47);

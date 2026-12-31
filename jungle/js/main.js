@@ -11,13 +11,14 @@ const settings = createSettings(), layout = createLayout(), stage = $('stage'), 
 // ---------- the pages and the thumbs come up first, so there is something to do while the jungle grows
 let game = createGame(layout, { seed: 1, difficulty: settings.difficulty }), playing = false, alive = false, outro = null, W = null;
 const audio = createAudio(); audio.setVolume(settings.volume); audio.setMuted(settings.muted); audio.setSight(layout.sight);
-const act = n => ({ pause: () => playing && pause(), unlocked: () => playing && pause(), mute: () => settings.set('muted', !settings.muted), view: () => settings.set('view', settings.view === 'first' ? 'third' : 'first'), map: () => hud.cycleMap() })[n]?.();
+const act = n => ({ pause: () => playing ? pause() : screens.current === 'pack' && begin(), unlocked: () => playing && pause(), mute: () => settings.set('muted', !settings.muted), view: () => settings.set('view', settings.view === 'first' ? 'third' : 'first'), map: () => hud.cycleMap(), pack: () => playing ? game.state.phase === 'play' && openPack() : screens.current === 'pack' && begin(), bigmap: () => { hud.toggleMap(); audio.ui('map'); } })[n]?.();
 const rim = createEdge($('edge'), { onTouch: k => { if (k === 'near') audio.ui('warn'); else if (k === 'hit') audio.ui('deny'); else audio.ui('toggle'); } }); let rimK = 0;
 const hud = createHud($('hud'), layout, { onAction: act, settings });
 const input = createInput(stage, { layer: $('hud').parentNode.insertBefore(document.createElement('div'), $('screens')), settings, onAction: act });
 const begin = () => { playing = true; outro = null; screens.show(null); input.enabled = true; input.lock(); audio.setScene('play'); };
 const halt = scene => { playing = false; input.enabled = false; audio.setScene(scene); };
 const pause = () => { halt('pause'); screens.show('pause', { state: game.state }); keep(); };
+const openPack = () => { halt('pause'); screens.show('pack', { state: game.state, layout }); audio.ui('open'); keep(); };
 const keep = () => alive && game.state.phase === 'play' && store.set(SAVE, { at: Date.now(), s: game.snapshot() });
 const fresh = resume => { game = createGame(layout, { seed: resume?.seed ?? Date.now() % 100000, difficulty: resume?.difficulty ?? settings.difficulty, resume }); hud.reset(); dress(); };
 const dress = () => { input.setLook(game.state.player.yaw); W?.dress(); };
@@ -58,7 +59,7 @@ function tell(e) {
     case 'land': W.rig.shake(Math.min(.8, .2 + e.drop * .16)); if (!e.wet) { audio.step({ surface: e.surface, gait: 'run', pos: at(e), own: true }); audio.impact(at(e), 'mud'); } break;
     case 'found': audio.ui('objective'); keep(); break; case 'lookout': audio.ui('view'); break;
     case 'call': audio.animal(e.species, e.call, at(e)); break; case 'roar': audio.animal(e.species || 'jaguar', 'roar', at(e)); break; case 'thunder': audio.thunder(); break;
-    case 'pickup': audio.ui('pickup'); human.pickup(); if (e.kind === 'part') props.setItemTaken(e.id); break;
+    case 'pickup': audio.ui(e.back ? 'click' : 'pickup'); if (e.back) audio.impact(at(e), 'rock'); human.pickup(); if (e.kind === 'part') props.setItemTaken(e.id); break;
     case 'partFitted': audio.ui('install'); human.pickup(); props.setBoatPart(e.id); break; case 'checkpoint': keep(); break;
     case 'engine': audio.engine('start', at(layout.exit)); break;
     case 'caught': { const a = actors[e.id], t = a.strike(V.set(e.x, S.player.y + 1.1, e.z)); W.strikes.set(e.id, S.t + t); human.die(e.species); W.rig.shake(1); break; }

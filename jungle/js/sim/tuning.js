@@ -30,6 +30,8 @@ export const DIFFICULTY = {
   Stalked:  { hear: 1, fill: 1, grace: 1, chase: 1 }
 };
 export const CAUGHT_SECONDS = 2.6, ENGINE_SECONDS = 8, HOLD = { take: 1, fit: 1.3, crank: 1.4 };
+// Thrown stones stay where they stop. Pick one up from this close; in water deeper than `sinks` it is gone.
+export const THROWN = { reach: 1.5, sinks: .6, keep: 40 };
 // Falling off things, and what the six places change. roar: share of a noise the falls swallow, full to roarFull metres, gone at roarEnd.
 export const FALL = { drop: .45, gravity: 15, land: 5, perMetre: 7, soft: .6 };
 export const PLACE = { roar: .85, roarFull: 17, roarEnd: 32, trunkHush: .2, lookout: 4, sack: 10, near: 70 };

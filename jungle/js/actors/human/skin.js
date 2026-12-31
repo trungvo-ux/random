@@ -6,7 +6,7 @@ export async function loadMaterials(ctx) {
   const [sc, sn, so, cc, cn, co, gc, gn, go, hair, eye, weave, pores, crumple] = await Promise.all([t('skin_col', srgb), t('skin_nor'), t('skin_orm'), t('cloth_col', srgb), t('cloth_nor'), t('cloth_orm'), t('gear_col', srgb), t('gear_nor'), t('gear_orm'), t('hair', srgb), t('eye', srgb), t('weave', rep), t('pores', rep), t('crumple', rep)]);
   const u = { uRain: { value: 0 }, uWet: { value: 0 }, uWetY: { value: 0 }, uRest: { value: new THREE.Vector4(0, 1, 0, 0) } }; // uRest turns the stored position into bind-pose height
   const make = (name, p, { detail, scale = 1, amount = 0, sss = false, fuzz = 0, folds = 0, arms = false } = {}) => {
-    const m = new THREE.MeshStandardMaterial({ fog: true, ...p }); m.name = 'human-' + name;
+    const m = new THREE.MeshStandardMaterial({ fog: true, ...p }); m.name = 'human-' + name; if (name !== 'skin') { m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide; } // clothes have an inside: your own collar is open when you look down it
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u, { uDetail: { value: detail }, uCrumple: { value: crumple } });
       s.vertexShader = 'varying float vRestY; uniform vec4 uRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRestY = dot( vec4( position, 1. ), uRest );');
@@ -39,6 +39,7 @@ export async function loadMaterials(ctx) {
           float r = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 4. ) * saturate( dot( geometryNormal, directLight.direction ) * .7 + .3 );
           reflectedLight.directDiffuse += r * ${fuzz.toFixed(2)} * directLight.color * BRDF_Lambert( material.diffuseColor ); }`;
       f = f.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + fn + '\n#undef RE_Direct\n#define RE_Direct RE_Direct_Human\n');
+      if (name !== 'skin') f = f.replace('#include <color_fragment>', '#include <color_fragment>\n if ( ! gl_FrontFacing ) diffuseColor.rgb *= .22;');
       s.fragmentShader = f;
     };
     m.customProgramCacheKey = () => 'human-' + name; return m;

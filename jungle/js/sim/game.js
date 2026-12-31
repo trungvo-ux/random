@@ -3,7 +3,7 @@ import { rng as makeRng, smooth } from '../layout.js';
 import { createNav } from './nav.js';
 import { createAnimal, updateAnimal, hear, wrap, PASSIVE, HUNTING } from './animals.js';
 import { createPlaces, GIFT } from './places.js';
-import { STEP, PLAYER as P, NOISE as N, DIFFICULTY, CAUGHT_SECONDS, ENGINE_SECONDS, HOLD, THUNDER, FALL, PLACE, stepRadius } from './tuning.js';
+import { STEP, PLAYER as P, NOISE as N, DIFFICULTY, CAUGHT_SECONDS, ENGINE_SECONDS, HOLD, THUNDER, FALL, PLACE, THROWN, stepRadius } from './tuning.js';
 import { tellDeath, rank } from './story.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, approach = (v, t, s) => v < t ? Math.min(t, v + s) : Math.max(t, v - s), r2 = v => Math.round(v * 100) / 100;
 export const NO_INPUT = { moveX: 0, moveZ: 0, yaw: null, pitch: 0, crouch: false, run: false, aim: false, throwIt: false, interact: false, listen: false, view: 'third' };
@@ -53,7 +53,7 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
   }
   function toPlayer(x0, z0, yaw) { const e = layout.HALF - 3, c0 = layout.collide(clamp(+x0 || 0, -e, e), clamp(+z0 || 0, -e, e), P.radius, null, 1e9), { x, z } = c0; Object.assign(p, { x, z, y: layout.floorAt(x, z, 1e9), vy: 0, fell: 0, grounded: true, deck: null, yaw, body: yaw, vx: 0, vz: 0, speed: 0, stamina: 1, winded: false, crouched: false, stance: 'stand', aim: 0, noise: 0, interact: null, listening: 0, stones: Math.max(checkpoint?.stones || 0, 3) }); Object.assign(p.view, { x, y: p.y, z, yaw, body: yaw }); climbY = 0; }
 
-  function respawn() { const c = checkpoint; state.items.splice(0, state.items.length, ...c.items.map(i => ({ ...i }))); state.phase = 'play'; state.phaseT = 0; state.death = null; state.engine = 0; state.engineOn = false; state.noises.length = state.stones.length = 0; state.arc = null; held = 0; needRelease = true; mercy(tries + 1); toPlayer(c.x, c.z, c.yaw); placeAnimals(); state.path.push(null, { x: p.x, z: p.z }); emit('respawn', { x: p.x, z: p.z }); }
+  function respawn() { const c = checkpoint; state.items.splice(0, state.items.length, ...c.items.map(i => ({ ...i }))); state.phase = 'play'; state.phaseT = 0; state.death = null; state.engine = 0; state.engineOn = false; state.noises.length = 0; state.stones = state.stones.filter(s => s.rest); state.arc = null; held = 0; needRelease = true; mercy(tries + 1); toPlayer(c.x, c.z, c.yaw); placeAnimals(); state.path.push(null, { x: p.x, z: p.z }); emit('respawn', { x: p.x, z: p.z }); }
 
   function weather(dt) {
     W.rain = clamp(.32 + .42 * Math.sin(state.t * .021 + seed) + .25 * Math.sin(state.t * .0083 + 2), .04, 1); W.wind = .3 + W.rain * .4 + .15 * Math.sin(state.t * .13); W.flash = Math.max(0, W.flash - dt * (W.flash > .5 ? 5 : 1.8)); W.cover = Math.max(0, W.cover - dt);
@@ -71,8 +71,8 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
   function fly(s, dt) { s.vy -= 9.8 * dt; const x = s.x + s.vx * dt, z = s.z + s.vz * dt; for (const o of layout.near(x, z, .06)) if (o.kind === 'tree' ? s.y < H(o.x, o.z) + 9 : s.y < H(o.x, o.z) + (o.h || 1) * .9) { const dx = s.x - o.x, dz = s.z - o.z, l = hyp(dx, dz) || 1, k = s.vx * dx / l + s.vz * dz / l; if (k < 0) { s.vx = (s.vx - 2 * k * dx / l) * .3; s.vz = (s.vz - 2 * k * dz / l) * .3; s.vy *= .5; return 'knock'; } }
     s.x = clamp(x, -layout.HALF, layout.HALF); s.z = clamp(z, -layout.HALF, layout.HALF); s.y += s.vy * dt; const lid = layout.deckAt(s.x, s.z), dk = layout.deckAt(s.x, s.z, s.y - .5); if (lid && !lid.deck.under && s.y < lid.y - .25) { s.x -= s.vx * dt; s.z -= s.vz * dt; s.vx *= -.3; s.vz *= -.3; s.vy *= .5; return 'knock'; } const g = Math.max(0, H(s.x, s.z), dk ? dk.y : -9); s.deck = dk && dk.y >= g ? dk.deck : null; if (s.y <= g + .04) { s.y = g + .04; return 'land'; } return null; }
   function stones(dt) {
-    for (const s of state.stones) { if (s.landed) { s.landed += dt; continue; } const hit = fly(s, dt); if (hit === 'knock') { s.knock = 1; emit('knock', { x: s.x, y: s.y, z: s.z }); } else if (hit === 'land') { s.landed = dt; const wet = !s.deck && layout.waterDepthAt(s.x, s.z) > .05, surface = s.deck ? s.deck.surface : layout.surfaceAt(s.x, s.z); s.deck = null; noise(s.x, s.z, wet ? N.stoneWater : N.stone, wet ? 'splash' : 'stoneLand', { own: false, surface, thrown: true }); emit('stoneLand', { x: s.x, y: s.y, z: s.z, surface, wet }); } }
-    if (state.stones.length && state.stones[0].landed > 20) state.stones.shift();
+    for (const s of state.stones) { if (s.landed) { s.landed += dt; continue; } const hit = fly(s, dt); if (hit === 'knock') { s.knock = 1; emit('knock', { x: s.x, y: s.y, z: s.z }); } else if (hit === 'land') { s.landed = dt; if (!s.deck) Object.assign(s, layout.collide(s.x, s.z, .3, null, s.y)); const deep = s.deck ? 0 : layout.waterDepthAt(s.x, s.z), wet = deep > .05, sunk = deep > THROWN.sinks, surface = s.deck ? s.deck.surface : layout.surfaceAt(s.x, s.z); if (!s.deck) s.y = (sunk ? 0 : H(s.x, s.z)) + .04; s.rest = !sunk; s.deck = null; s.vx = s.vy = s.vz = 0; noise(s.x, s.z, wet ? N.stoneWater : N.stone, wet ? 'splash' : 'stoneLand', { own: false, surface, thrown: true }); emit('stoneLand', { x: s.x, y: s.y, z: s.z, surface, wet, sunk }); } }
+    if (state.stones.some(s => s.landed && !s.rest)) state.stones = state.stones.filter(s => !s.landed || s.rest); if (state.stones.length > THROWN.keep) state.stones.shift();
     state.arc = state.arcLand = null; if (p.aim > .15 && p.stones > 0) { const s = { ...hand(), ...aimVelocity() }, pts = [{ x: s.x, y: s.y, z: s.z }]; for (let i = 0; i < 120; i++) { const hit = fly(s, 1 / 30); if (i % 2 === 0 || hit) pts.push({ x: s.x, y: s.y, z: s.z }); if (hit === 'land') { state.arcLand = { x: s.x, y: s.y, z: s.z, r: !s.deck && layout.waterDepthAt(s.x, s.z) > .05 ? N.stoneWater : N.stone }; break; } } state.arc = pts; }
   }
 
@@ -80,12 +80,14 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
     let c = null; const near = (o, r) => hyp(o.x - p.x, o.z - p.z) < r, e = layout.exit;
     for (const it of state.items) if (!it.taken && near(it, 2)) c = { id: it.id, verb: 'take', label: `Take the ${it.name}`, hold: HOLD.take, x: it.x, z: it.z };
     if (!c && near(e, e.r + .8)) { const fit = state.items.find(i => i.taken && !i.fitted); if (fit) c = { id: fit.id, verb: 'fit', label: `Fit the ${fit.name}`, hold: HOLD.fit, x: e.x, z: e.z }; else if (!state.engineOn && state.items.every(i => i.fitted)) c = { id: 'engine', verb: 'crank', label: 'Start the engine', hold: HOLD.crank, x: e.x, z: e.z }; }
+    if (!c && p.stones < P.stones) { let best = THROWN.reach; for (const s of state.stones) { const d = hyp(s.x - p.x, s.z - p.z); if (s.rest && d < best && Math.abs(s.y - p.y) < 1.7) { best = d; c = { id: s.id, verb: 'stone', label: 'Pick up your rock', hold: 0, x: s.x, z: s.z }; } } }
     if (!inp.interact) needRelease = false; if (!c || p.interact && p.interact.id !== c.id) held = 0;
     if (c && inp.interact && !needRelease && p.stance !== 'swim') { held += dt; if (held >= c.hold) { held = 0; needRelease = true; const it = state.items.find(i => i.id === c.id);
+      if (c.verb === 'stone') { state.stones = state.stones.filter(s => s.id !== c.id); p.stones++; emit('pickup', { kind: 'stone', back: true, x: c.x, z: c.z }); } else
       if (c.verb === 'take') { it.taken = true; noise(it.x, it.z, N.take, 'take'); emit('pickup', { kind: 'part', id: it.id, x: it.x, z: it.z }); save(); emit('checkpoint', {}); }
       else if (c.verb === 'fit') { it.fitted = true; noise(p.x, p.z, N.fit, 'fit'); emit('partFitted', { id: it.id, left: state.items.filter(i => !i.fitted).length }); }
       else { state.engineOn = true; engineNoise = 0; noise(p.x, p.z, N.crank, 'take'); emit('engine', { x: e.x, z: e.z }); } c = null; } } else held = approach(held, 0, dt * 2.5);
-    p.interact = c && { ...c, progress: held / c.hold };
+    p.interact = c && { ...c, progress: c.hold ? held / c.hold : 0 };
     if (p.stones < P.stones) for (const k of pickups) if (!k.taken && near(k, 1)) { k.taken = true; p.stones = Math.min(P.stones, p.stones + 2); emit('pickup', { kind: 'stone', x: k.x, z: k.z }); break; }
   }
 
@@ -169,8 +171,8 @@ export function createGame(layout, { seed = 1, difficulty = 'Explorer', resume =
 
   save(); objective(); remember(); blend(1);
   function step(dt, inp = NO_INPUT) { acc += Math.min(.25, Math.max(0, +dt || 0)); while (acc >= STEP - 1e-9) { acc -= STEP; remember(); tick(inp); } blend(clamp(acc / STEP, 0, 1)); return state; }
-  const snapshot = () => JSON.parse(JSON.stringify({ v: 1, seed, difficulty, t: state.t, checkpoint, items: state.items, stats: st, x: p.x, z: p.z, yaw: p.yaw, stones: p.stones, path: state.path, marks: state.marks, found: state.found, sack: state.sack, twigs: twigs.filter(t => t.broken).map(t => t.id), pickups: pickups.filter(t => t.taken).map(t => t.id) }));
-  if (resume?.v === 1) { state.t = resume.t; nextStorm = state.t + 20; Object.assign(st, resume.stats); state.items.splice(0, 9, ...resume.items); state.path = resume.path; state.marks = resume.marks; checkpoint = resume.checkpoint; for (const q of layout.places) if (resume.found?.[q.id]) { state.found[q.id] = true; state.finds.n++; } state.sack = resume.sack ?? PLACE.sack; toPlayer(resume.x, resume.z, resume.yaw); p.stones = resume.stones; for (const i of resume.twigs) if (twigs[i]) twigs[i].broken = true; for (const i of resume.pickups) if (pickups[i]) pickups[i].taken = true; placeAnimals(); objective(); remember(); blend(1); }
+  const snapshot = () => JSON.parse(JSON.stringify({ v: 1, seed, difficulty, t: state.t, checkpoint, items: state.items, stats: st, x: p.x, z: p.z, yaw: p.yaw, stones: p.stones, path: state.path, marks: state.marks, found: state.found, sack: state.sack, thrown: state.stones.filter(s => s.rest).map(s => [r2(s.x), r2(s.y), r2(s.z)]), twigs: twigs.filter(t => t.broken).map(t => t.id), pickups: pickups.filter(t => t.taken).map(t => t.id) }));
+  if (resume?.v === 1) { state.t = resume.t; nextStorm = state.t + 20; Object.assign(st, resume.stats); state.items.splice(0, 9, ...resume.items); state.path = resume.path; state.marks = resume.marks; checkpoint = resume.checkpoint; for (const q of layout.places) if (resume.found?.[q.id]) { state.found[q.id] = true; state.finds.n++; } state.sack = resume.sack ?? PLACE.sack; toPlayer(resume.x, resume.z, resume.yaw); p.stones = resume.stones; for (const [x, y, z] of resume.thrown || []) state.stones.push({ id: nid++, x, y, z, vx: 0, vy: 0, vz: 0, landed: 1, rest: true }); for (const i of resume.twigs) if (twigs[i]) twigs[i].broken = true; for (const i of resume.pickups) if (pickups[i]) pickups[i].taken = true; placeAnimals(); objective(); remember(); blend(1); }
   return { state, layout, nav, places, step, respawn, snapshot, noise, drain: () => { const e = events; events = []; return e; } };
 }
 export { PASSIVE, HUNTING };
