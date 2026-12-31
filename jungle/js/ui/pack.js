@@ -14,7 +14,7 @@ export function createPack(root, { onSound = () => {} } = {}) {
   // Circles in a box, small steps. Nothing here matters to the game.
   function fill(n) {
     const b = tin.getBoundingClientRect(); W = tin.clientWidth || b.width; H = tin.clientHeight || b.height; tin.innerHTML = ''; const calm = isStill();
-    balls = Array.from({ length: n }, (_, i) => { const r = clamp(H * .2, 20, 29) * (1 - (i % 3) * .07), e = document.createElement('i'); e.innerHTML = `<svg viewBox="0 0 62 58"><path d="${rockPath[i % 3]}"/><path class="rock-shine" d="M14 24C17 16 25 12 34 12"/></svg>`; e.style.width = e.style.height = r * 2.1 + 'px'; e.style.margin = `${-r * 1.05}px`; tin.append(e); const x = W * (i + 1) / (n + 1);
+    balls = Array.from({ length: Math.min(n, MAX) }, (_, i) => { const r = clamp(H * .2, 20, 29) * (1 - (i % 3) * .07), e = document.createElement('i'); e.innerHTML = `<svg viewBox="0 0 62 58"><path d="${rockPath[i % 3]}"/><path class="rock-shine" d="M14 24C17 16 25 12 34 12"/></svg>`; e.style.width = e.style.height = r * 2.1 + 'px'; e.style.margin = `${-r * 1.05}px`; tin.append(e); const x = W * (i + 1) / (n + 1);
       return { e, r, i, x, y: calm ? H - r : -r - i * 46, vx: calm ? 0 : (Math.random() - .5) * 190, vy: 0, a: i * 1.9, w: 0 }; });
   }
   const clack = v => { const now = performance.now(); if (v < 90 || now - clackAt < 55) return; clackAt = now; onSound('tick'); if (v > 320) buzz(6); };
@@ -35,7 +35,7 @@ export function createPack(root, { onSound = () => {} } = {}) {
   /** Fill it from the state and set it moving. Returns the function that stops it. */
   function open(S, L) {
     const p = S.player, out = S.stones.filter(s => s.rest), n = out.length, close = n ? Math.round(Math.min(...out.map(s => Math.hypot(s.x - p.x, s.z - p.z)))) : 0;
-    $('.tin-line').textContent = `${words[p.stones]}, room for ${MAX}.${n ? ` ${n === 1 ? 'One is' : `${n} are`} lying where you threw ${n === 1 ? 'it' : 'them'}, ${n > 1 ? 'the nearest ' : ''}${close} m away.` : ''}`;
+    $('.tin-line').textContent = `${words[p.stones]}, room for five.${n ? ` ${n === 1 ? 'One is' : `${['', '', 'Two', 'Three', 'Four', 'Five'][n] || n} are`} lying where you threw ${n === 1 ? 'it' : 'them'}, ${n > 1 ? 'the nearest ' : ''}${close} m away.` : ''}`;
     for (const it of S.items) { const li = $(`li[data-id=${it.id}]`), k = it.fitted ? 'fitted' : it.taken ? 'carried' : 'missing'; li.dataset.is = k; li.querySelector('i').textContent = { fitted: 'On the boat', carried: 'In here, rattling', missing: `Still out there, ${Math.round(Math.hypot(it.x - p.x, it.z - p.z))} m` }[k]; }
     $('.pack-finds p').textContent = `Places found: ${S.finds.n} of ${S.finds.of}`; $('.pack-finds ul').replaceChildren(...L.places.map(q => { const li = document.createElement('li'); if (S.found[q.id]) li.textContent = q.name; else { li.className = 'blank'; li.setAttribute('aria-label', 'Not found yet'); } return li; }));
     root.scrollTop = 0; fill(p.stones); let raf = 0, last = performance.now(), on = true; const size = () => { W = tin.clientWidth; H = tin.clientHeight; }; addEventListener('resize', size);
