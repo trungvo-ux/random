@@ -15,4 +15,6 @@ A 3D stealth game in a rainforest. Your plane went down; the boat on the river i
 - `test/` run `node --test test/*.test.mjs`. `bot.mjs` sneaks the whole route and wins.
 - `dev/game/test.html` the full game seen flat from above, no renderer.
 
+Phones get half-size pictures (`assets/m/`, made by `dev/phone.py`), drop each picture from memory once it is on the GPU, and keep your place if the page is closed. `?phone=1` pretends to be one.
+
 Keys: WASD, mouse or arrows to look, Shift run, C crouch, Q hold and release to throw (or right mouse, then left), E take (or pick a thrown rock back up), Space or F listen, V eyes, M whole map, Z zoom the small one, I pack, N mute, Esc pause.

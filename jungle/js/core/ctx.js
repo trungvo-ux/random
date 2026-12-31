@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+import { SMALL } from './phone.js';
+
 const base = new URL('../../assets/', import.meta.url);
 // Meshes are packed as base64 in .json by dev/pack.mjs; see there for why.
 async function bytes(path) { const r = await fetch(new URL(path + '.json', base)); if (!r.ok) throw new Error(`${path}: ${r.status}`); const s = atob((await r.json()).base64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
@@ -16,8 +18,9 @@ export function createCtx({ renderer, scene, camera, layout, quality, onProgress
     glb: path => once(path, async () => gltf.parseAsync(await bytes(path), '')),
     json: path => once(path, async () => (await fetch(new URL(path, base))).json()),
     buffer: path => once(path, () => bytes(path)),
-    tex: (path, { srgb = false, repeat = false, flipY = false, mips = true } = {}) => once(path + srgb + repeat + flipY, async () => {
-      const t = await texLoader.loadAsync(new URL(path, base).href); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = flipY; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    tex: (path, { srgb = false, repeat = false, flipY = false, mips = true, keep = false } = {}) => once(path + srgb + repeat + flipY, async () => {
+      const t = await texLoader.loadAsync(new URL(quality.phone && SMALL.has(path) ? 'm/' + path : path, base).href); if (quality.phone && !keep) t.onUpdate = () => { const { width, height } = t.image; t.source.data = { width, height }; t.onUpdate = null; };  // the GPU has it now
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = flipY; t.anisotropy = aniso; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       if (!mips) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }),
     // Shared uniforms: put the same object in your material's uniforms and it stays in step.
     u: {

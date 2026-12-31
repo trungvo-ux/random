@@ -1,7 +1,7 @@
 :root { --deep: #10231b; --wet: #1c3a2d; --paper: #c9cfae; --pale: #eef1d6; --ink: #17261f; --signal: #f4475a; --head: Bahiana, 'Bahianita', 'League Gothic', 'Arial Narrow', Impact, sans-serif; --text: Asap, 'Trebuchet MS', 'Segoe UI', sans-serif; --spring: linear(0, .28 8%, .72 18%, 1.02 29%, 1.09 37%, 1.05 48%, .995 62%, .99 74%, 1);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--pale); font: 500 16px/1.4 var(--text); overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deep); color: var(--pale); font: 500 16px/1.4 var(--text); overscroll-behavior: none; -webkit-text-size-adjust: 100%; } [data-device=touch] body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage, #hud, #screens { position: fixed; inset: 0; } #stage { touch-action: none; user-select: none; -webkit-user-select: none; } #stage canvas { display: block; width: 100%; height: 100%; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; } :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; } h1, h2, p { margin: 0; font-weight: 400; } [hidden] { display: none !important; } kbd { font: inherit; }
 

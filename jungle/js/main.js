@@ -1,6 +1,6 @@
 // Boots the jungle, wires the simulation to the picture and the sound, and runs the loop.
 import * as THREE from 'three';
-import { createLayout, smooth } from './layout.js'; import { createCtx } from './core/ctx.js'; import { TIERS, pickTier } from './core/quality.js';
+import { createLayout, smooth } from './layout.js'; import { createCtx } from './core/ctx.js'; import { TIERS, pickTier, forPhone, isPhone } from './core/quality.js';
 import { createGame } from './sim/game.js'; import { createInput } from './ui/input.js'; import { createHud } from './ui/hud.js'; import { createScreens } from './ui/screens.js'; import { createSettings } from './ui/settings.js';
 import { patchChunks, createAtmosphere } from './world/atmosphere.js'; import { createGround } from './world/ground.js'; import { createProps } from './world/props.js'; import { createFlora } from './world/flora.js'; import { createPost } from './world/post.js';
 import { createEdge } from './ui/edge.js'; import { createLoose } from './world/loose.js'; import { createCat } from './actors/cat.js'; import { createReptile } from './actors/reptile.js'; import { createHuman } from './actors/human.js'; import { createAudio } from './audio.js'; import { createRig } from './core/rig.js';
@@ -33,7 +33,7 @@ const tierOf = () => forced || (settings.quality === 'auto' ? W?.auto || 'medium
 
 // ---------- the world
 async function grow() {
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }), auto = pickTier(renderer.getContext()), tier = forced || (settings.quality === 'auto' ? auto : settings.quality), q = TIERS[tier];
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }), auto = pickTier(renderer.getContext()), tier = forced || (settings.quality === 'auto' ? auto : settings.quality), q = forPhone(TIERS[tier]);
   stage.append(renderer.domElement); renderer.shadowMap.enabled = true; renderer.info.autoReset = false;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(48, 1, .05, 420); patchChunks();
   const ctx = createCtx({ renderer, scene, camera, layout, quality: q, onProgress: (a, b) => screens.progress(a, Math.max(b, 60)) });
@@ -45,7 +45,9 @@ async function grow() {
   const world = { tier, auto, ctx, renderer, scene, camera, atmo, ground, props, flora, human, loose, actors, post, rig, dpr: Math.min(devicePixelRatio || 1, q.dpr), strikes: new Map() };
   world.size = () => { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setPixelRatio(world.dpr); renderer.setSize(w, h); post.setSize(w, h, world.dpr); };
   world.dress = () => { const S = game.state; human.revive(); human.object.visible = true; world.strikes.clear(); for (const a of actors) a.set({ speed: 0, turn: 0, state: 'rest', look: null, pitch: 0, roll: 0 }); for (const i of S.items) { props.setItemTaken(i.id, i.taken); props.setBoatPart(i.id, i.fitted); } world.boat0 ||= { p: props.boat.position.clone(), y: props.boat.rotation.y }; props.boat.position.copy(world.boat0.p); props.boat.userData.rope.visible = true; props.boat.rotation.y = world.boat0.y; loose.reset(S); rig.cut(); audio.engine('stop'); };
-  world.size(); addEventListener('resize', world.size); return world;
+  world.size(); let shape = ''; addEventListener('resize', () => { const s = innerWidth + 'x' + innerHeight; if (s !== shape) { shape = s; world.size(); } });
+  // the system took the graphics away (a call, a long time in the background): keep the place, and grow it again
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (playing) pause(); else keep(); window.FREEZE = true; let n = 0; try { const k = JSON.parse(sessionStorage.getItem('hold-still:lost') || '[0,0]'); n = Date.now() - k[0] < 60000 ? k[1] + 1 : 1; sessionStorage.setItem('hold-still:lost', JSON.stringify([Date.now(), n])); } catch {} if (n < 3) setTimeout(() => location.reload(), 400); else document.querySelector('.pause-note').textContent = 'This phone ran out of room for the jungle. Close a few other tabs, then load the page again. Your place is kept.'; }); return world;
 }
 
 // ---------- what the simulation says, as sound and flesh
@@ -83,7 +85,10 @@ function animate(dt) {
 
 // ---------- frame rate: resolution breathes, nothing else does
 const pace = { acc: 0, n: 0, wait: 3 };
-function breathe(ms, dt) { pace.wait -= dt; if (pace.wait > 0 || document.hidden) return; pace.acc += ms; if (++pace.n < 50) return; const avg = pace.acc / pace.n, max = Math.min(devicePixelRatio || 1, W.ctx.quality.dpr); pace.acc = pace.n = 0; let d = W.dpr; if (avg > 24) d *= .84; else if (avg < 17.4 && d < max && !pace.dropped) d = Math.min(max, d * 1.12); d = clamp(d, .55, max); if (Math.abs(d - W.dpr) > .03) { if (d < W.dpr) pace.dropped = true; W.dpr = d; W.size(); pace.wait = 2.5; } }
+function breathe(ms, dt) { pace.wait -= dt; if (pace.wait > 0 || document.hidden) return; pace.acc += ms; if (++pace.n < 50) return; const avg = pace.acc / pace.n, max = Math.min(devicePixelRatio || 1, W.ctx.quality.most); pace.acc = pace.n = 0; let d = W.dpr;
+  // a phone saving its battery draws thirty frames whatever you ask of it: if fewer pixels did not help, take them back and leave it alone
+  if (pace.from) { const f = pace.from; pace.from = null; if (avg > f.avg * .93) { pace.fixed = true; W.dpr = f.d; W.size(); pace.wait = 2.5; return; } } if (pace.fixed) return;
+  if (avg > 24) { pace.from = { avg, d }; d *= .84; } else if (avg < 17.4 && d < max && !pace.dropped) d = Math.min(max, d * 1.12); d = clamp(d, .55, max); if (Math.abs(d - W.dpr) > .03) { if (d < W.dpr) pace.dropped = true; W.dpr = d; W.size(); pace.wait = 2.5; } }
 
 let last = 0; const idle = { moveX: 0, moveZ: 0, yaw: 0, pitch: 0 };
 function frame(now) {
@@ -108,9 +113,12 @@ function sail(o, dt) { const b = W.props.boat, v = smooth(.5, 5, o.t) * 4.2; let
 
 async function start(hot) {
   try { W = await grow(); } catch (e) { console.error(e); const s = document.querySelector('.title .sub'); if (s) s.textContent = 'This browser could not grow the jungle. It needs WebGL 2; try a recent Chrome, Safari or Firefox.'; return; }
-  const kept = store.get(SAVE), s = hot?.save || (kept && Date.now() - kept.at < 20000 ? kept.s : null); alive = true; fresh(s || undefined);
-  step(.016); try { await W.renderer.compileAsync(W.scene, W.camera); } catch {} step(.016); screens.ready(); if (s) { input.setLook(s.yaw); screens.show('pause', { state: game.state }); }
+  const kept = store.get(SAVE), s = hot?.save || (kept && Date.now() - kept.at < 3 * 864e5 ? kept.s : null); alive = true; fresh(s || undefined);
+  step(.016); try { await W.renderer.compileAsync(W.scene, W.camera); } catch {} step(.016); screens.ready(); if (s) { input.setLook(s.yaw); screens.show('pause', { state: game.state, note: hot?.save ? null : 'You were here. Nothing moved while you were gone.' }); }
   last = performance.now(); requestAnimationFrame(frame); window.ready = true;
 }
+// leaving the page is a pause, and a phone may never come back to it, so the place is written down first
+const away = () => { if (playing && document.hidden) pause(); else if (document.hidden) keep(); }; document.addEventListener('visibilitychange', away); addEventListener('pagehide', keep);
+if (isPhone()) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 window.T = { get game() { return game; }, get W() { return W; }, get outro() { return outro; }, layout, input, settings, screens, hud, audio, step, begin, pause };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: alive && game.state.phase === 'play' && game.state.t > 1 ? game.snapshot() : null })); hot?.ready ? hot.ready(start) : start(hot?.data);

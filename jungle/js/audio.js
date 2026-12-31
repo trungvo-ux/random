@@ -114,6 +114,7 @@ export function createAudio(opts = {}) {
     preload() { for (const n of names) get(n).catch(() => { delete raw[n]; }); },
     start() {
       if (starting) { if (ac && !offline && !muted && ac.state !== 'running') ac.resume?.()?.catch?.(() => {}); return starting; }
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // an iPhone on silent still plays the jungle
       try { const C = globalThis.AudioContext || globalThis.webkitAudioContext; ac = opts.context || new C({ latencyHint: 'interactive' }); build(); if (!offline) { ac.resume?.()?.catch?.(() => {});
         const wake = () => { if (ac.state !== 'running' && !document.hidden) ac.resume?.()?.catch?.(() => {}); }; document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend?.()?.catch?.(() => {}) : wake()); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true }); }
         return starting = load().then(() => true, () => false); } catch (e) { console.warn('audio off:', e?.message || e); ac = N = null; return starting = Promise.resolve(false); }
