@@ -1,0 +1,4 @@
+// With the player standing at the start: do all six places arrive by themselves? Then the pause screen.
+export default async ({ page, shot, sleep }) => { await page.waitForFunction(() => window.ready, null, { timeout: 60000 }); const t = Date.now(); await page.evaluate(() => { window.FREEZE = true; T.begin(); T.W.post.render = () => {}; });
+  for (let i = 0; i < 60; i++) { const s = await page.evaluate(() => { for (let k = 0; k < 8; k++) T.step(1 / 30); return T.W.props.places.list.map(q => q.id + (q.warm ? '+' : q.failed ? '!' : '-')).join(' '); }); if (i % 10 === 0 || !s.includes('-')) console.log(((Date.now() - t) / 1000).toFixed(1), s); if (!s.includes('-')) break; await sleep(300); }
+  await page.evaluate(() => T.pause()); await sleep(1500); if (!process.env.NOSHOT) await shot('pause'); };
