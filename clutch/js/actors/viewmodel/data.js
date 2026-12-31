@@ -4,14 +4,14 @@
 const pistolR = { f: [-.62, -.25, .74], n: [.74, 0, .67], at: [.004, .006, -.024], reach: .060, back: 0, thumb: [.022, .034, .040], index: 'trigger' };
 const pistolL = { f: [-.28, -.42, .87], n: [-.94, -.04, -.32], at: [.032, -.018, .016], fix: [16, 55, 0, 2, 4], curl: [1.1, 1.0, .8], hand: true };
 const rifleR = { f: [-.24, -.24, .94], n: [.95, .04, .25], at: [-.004, .0, -.014], back: .5, thumb: [.020, .030, .018], index: 'trigger' };
-const guard = (y, o = {}) => ({ f: [-.50, .06, .86], n: [.10, .98, .0], at: [0, y, 0], node: 'gripL', thumb: [.034, .014, .035], ...o });
+const guard = (y, o = {}) => ({ f: [-.50, .06, .86], n: [.10, .98, .0], at: [0, y, 0], node: 'gripL', fix: [36, 18, 0, 18, 14], ...o });
 const magL = (y = -.09, z = 0, o = {}) => ({ f: [-.10, .20, .97], n: [-.98, .0, -.10], at: [.012, y, z], node: 'mag', thumb: [-.004, y + .045, z - .024], ...o });
 export const HOLDS = {
   wren: { pos: [-.078, -.104, .335], rot: [1.5, 1.2, 0], R: pistolR, L: pistolL, mag: magL(-.05, 0) },
   magpie: { pos: [-.078, -.104, .335], rot: [1.5, 1.2, 0], R: pistolR, L: pistolL, mag: magL(-.05, 0) },
   anvil: { pos: [-.080, -.110, .345], rot: [1.5, 1.2, 0], R: pistolR, L: pistolL, mag: magL(-.05, 0) },
-  hornet: { pos: [-.088, -.120, .285], rot: [2, 1.0, 0], R: { ...rifleR }, L: guard(-.004, { f: [-.62, .10, .78], n: [-.34, .94, .0], at: [-.030, -.004, 0], thumb: [.024, .012, .060] }), mag: magL(-.085) },
-  swift: { pos: [-.090, -.118, .270], rot: [2, 1.0, 0], R: rifleR, L: guard(-.004, { f: [-.62, .10, .78], n: [-.34, .94, .0], at: [-.030, -.004, 0], thumb: [.024, .012, .060] }), mag: magL(-.095) },
+  hornet: { pos: [-.088, -.120, .285], rot: [2, 1.0, 0], R: { ...rifleR }, L: guard(-.004, { f: [-.62, .10, .78], n: [-.34, .94, .0], at: [-.030, -.004, 0] }), mag: magL(-.085) },
+  swift: { pos: [-.090, -.118, .270], rot: [2, 1.0, 0], R: rifleR, L: guard(-.004, { f: [-.62, .10, .78], n: [-.34, .94, .0], at: [-.030, -.004, 0] }), mag: magL(-.095) },
   marten: { pos: [-.092, -.124, .262], rot: [2, 1.2, 0], R: rifleR, L: guard(-.004), mag: magL(-.10, .022) },
   heron: { pos: [-.092, -.126, .262], rot: [2, 1.2, 0], R: rifleR, L: guard(-.004), mag: magL(-.10, .012) },
   longcase: { pos: [-.096, -.142, .262], rot: [1.6, 1.0, 0], R: rifleR, L: guard(-.004), mag: magL(-.05) },
