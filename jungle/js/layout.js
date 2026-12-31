@@ -87,7 +87,7 @@ export function createLayout(seed = 7) {
   }
   const tnear = new Grid(12), tbuf = [], thickets = [], solid = new Grid(8), sbuf = [], trees = [], rocks = [], logs = [];
   const near = (x, z, r, out = sbuf) => solid.near(x, z, r, out);
-  const ok = (x, z, r, gap) => riverDist(x, z) > riverWidth(x, z) + 1.5 + r && trailDist(x, z) > 1.5 + r && flats.every(c => Math.hypot(c.x - x, c.z - z) > c.r + r) && near(x, z, r + gap).length === 0;
+  const ok = (x, z, r, gap) => riverDist(x, z) > riverWidth(x, z) + 1.5 + r && trailDist(x, z) > 1.5 + r && flats.every(c => Math.hypot(c.x - x, c.z - z) > c.r + r) && near(x, z, r + gap).length === 0 && segDist(x, z, P.trunk, trailPts[11][0]) > 2.6 + r && segDist(x, z, P.falls, fall) > 4.5 + r; // the trunk stays clear to walk, and the first look at the falls open
   const lay = (n0, tries0, make) => { const k0 = ((SIZE + 44) / 384) ** 2, n = Math.round(n0 * k0), tries = tries0 * k0; for (let i = 0, k = 0; k < n && i < tries; i++) { const o = make((R() - .5) * (SIZE + 44), (R() - .5) * (SIZE + 44)); if (o) k++; } };
   // Thickets are where you hide. They hug the trails so there is always a next one.
   for (const t of trails) for (let i = 4; i < t.length - 3; i += 4 + (R() * 3 | 0)) { const s = R() < .5 ? -1 : 1, a = t[i], b = t[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, d = 4 + R() * 3, o = { x: a.x - (b.z - a.z) / l * d * s, z: a.z + (b.x - a.x) / l * d * s, r: 2.4 + R() * 1.4 }; if (riverDist(o.x, o.z) > riverWidth(o.x, o.z) + 4 && thickets.every(q => Math.hypot(q.x - o.x, q.z - o.z) > 8) && flatAt(o.x, o.z) < .3) { thickets.push(o); tnear.add(o); } }

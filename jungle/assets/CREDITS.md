@@ -29,7 +29,7 @@ Rebuild with `/opt/jungle/bl/bin/python`: `caiman_mesh.py`, then `caiman_build.p
 - `tex/wood_*`: Poly Haven `rough_wood`. CC0. `tex/alu_*`: ambientCG `Metal009` with added wear. CC0.
 - `tex/env.bin`: light from the CC0 `forest` panorama (npm package `@pmndrs/assets`, licence CC0-1.0), sun removed, tinted. `tex/gobo.webp`: canopy light mask baked from the CC0 leaves above.
 - `tex/skin_*`, `tex/canvas_*`, `tex/water_n`, `tex/tracks`: made in code for this game.
-- `props/rocks.glb`, `props/props.glb`: modelled in code for this game (`dev/ground/build_rocks.py`, `build_props.py`).
+- `props/rocks.glb`, `props/props.glb`: modelled in code for this game (`dev/ground/build_rocks.py`, `build_props.py`). `props/steps`, `falls`, `trunk`, `hut`, `old`: the same, `dev/ground/build_places.py`.
 
 ## Big cats (jaguar, panther)
 Original work, nothing borrowed: no scans, photographs or existing models. The animal is sculpted as a distance field, its coat painted in object space and its hard parts built by the scripts in `dev/cats/` (`all.sh` rebuilds everything); all movement is code in `js/actors/cat/motion.js`. Tools used: Blender's Python module, NumPy, SciPy, scikit-image, Pillow; none ships with the game.

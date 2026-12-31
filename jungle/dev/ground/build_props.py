@@ -112,7 +112,7 @@ for k in range(16): a=rng.random(); tube(curve([(-1.62,1.62+rng.normal()*.03,1.2
 tube([(.66,.42,.75),(1.5,1.02,.70),(2.35,1.60,.66)],.035,'skin',WHITE,n=10); tube([(-.66,.42,.75),(-1.0,.50,.9),(-1.35,.35,1.05)],.035,'skin',WHITE,n=10)
 # tail
 def fin(u,v): t=u*2-1; h=v; c=1.15-.55*h; X=1-abs(t); th=.05*np.sqrt(max(X*(1-X)*4,0))*(1 if t>0 else -1)*(1-.5*h); p=np.array([th,.98+h*1.35,-4.15-.62*h-X*c]); return p+np.array([nz(p,1.5,1)*.06*h,0,0])
-grid(fin,24,22,'skin',uv=lambda u,v,p:(p[2],p[1]),tf=lambda u,v,p:RED if .3<v<.72 else WHITE)
+grid(fin,24,22,'skin',flip=True,uv=lambda u,v,p:(p[2],p[1]),tf=lambda u,v,p:RED if .3<v<.72 else WHITE)
 for s,cr in((1,.5),(-1,.0)):
     def stab(u,v,s=s,cr=cr): t=u*2-1; X=1-abs(t); c=.95-.3*v; th=.04*np.sqrt(max(X*(1-X)*4,0))*(1 if t>0 else -1); p=np.array([s*(.05+v*1.55),1.0+th,-4.35-.15*v-X*c]); return p+np.array([0,(nz(p,1.5,2)*.12-.28*v*v)*cr,0])
     grid(stab,24,18,'skin',uv=lambda u,v,p:(p[0],p[2]),flip=s<0,tf=lambda u,v,p:WHITE)
@@ -139,6 +139,57 @@ tyre((1.35,.16,1.15),rotm(.3,0,np.pi/2-.4));
 begin('wheel'); tyre((0,0,0),None)
 begin('wingbit')
 wing(0,3.3,0,1.5,1.25,.7,0,'skin',crump=.7)
+
+# ---------------------------------------------------------------- it broke in two: everything behind the cabin lies half a mile away
+def TORE(p): # where the skin gave: the belly held on longest, and the front half dragged it here
+    t=np.clip((p[1]-.60)/.38,0,1); return -2.15-1.55*(1-t*t*(3-2*t))+.34*nz(p,1.9,11)+.16*nz(p,6.5,12)+.05*np.sin(p[1]*31+p[0]*17)
+keep_,gone=[],[]; r9=np.random.default_rng(90)
+for q in props['plane']:
+    fs=[],[]; big=len(q['v'])>1200
+    if big:
+        for F in q['f']: c=np.mean(q['v'][list(F)],axis=0); fs[int(c[2]<TORE(c))].append(F)
+    else: c=q['v'].mean(0); fs[int(c[2]<TORE(c))].extend(q['f'])
+    for k,dst in((0,keep_),(1,gone)):
+        if fs[k]:
+            idx=sorted({i for F in fs[k] for i in F}); m={a:b for b,a in enumerate(idx)}; dst.append(dict(q,v=q['v'][idx].copy(),t=q['t'][idx],uv=None if q['uv'] is None else np.asarray(q['uv'])[idx],f=[tuple(m[i] for i in F) for F in fs[k]]))
+for grp,sg in((keep_,-1),(gone,1)): # torn edges peel outwards and buckle
+    for q in grp:
+        if q['mat']!='skin' or len(q['v'])<800: continue
+        for i,p in enumerate(q['v']):
+            if abs(p[0])<.7 and -4.0<p[2]<-1.5: e=max(0,1-abs(p[2]-TORE(p))/.16); c=np.array([0,.75,p[2]]); d=p-c; d/=np.linalg.norm(d)+1e-9; q['v'][i]=p+d*e*e*(.10+.22*nz(p,3.1,21))
+def ribs(zs):
+    for z in zs:
+        P=[fus((3.15-z)/8.45,v) for v in np.linspace(0,1,40)]; c=np.array([0,.72,z]); P=[c+(p-c)*.955 for p in P]; tube(P,.017,'alu',(.34,.35,.30),n=6); tube([c+(p-c)*.93 for p in P],.008,'alu',(.30,.31,.27),n=5)
+    for v in(.06,.2,.34,.5,.66,.8,.94): P=[fus((3.15-z)/8.45,v) for z in np.linspace(zs[0]+.12,zs[-1],8)]; tube([np.array([0,.72,p[2]])+(p-np.array([0,.72,p[2]]))*.965 for p in P],.010,'alu',(.36,.37,.32),n=5)
+def rags(z,sd,n): # strips of skin and control cables hanging from the break
+    r9=np.random.default_rng(sd); s=1 if sd else -1
+    for i in range(n):
+        v0=r9.random(); w=r9.uniform(.04,.12); l=r9.uniform(.14,.42); b=[fus((3.15-z)/8.45,v0+dv) for dv in(-w/3.4,0,w/3.4)]; c=np.array([0,.72,z]); out=b[1]-c; out/=np.linalg.norm(out); cu=r9.uniform(.5,2.6)
+        def st(u,v): a=b[0]*(1-u)+b[2]*u; t=v*l; k=cu*v; return a+out*(l*(1-np.cos(k))/max(cu,.1))+np.array([0,0,s*l*np.sin(k)/max(cu,.1)])+out*.02*np.sin(u*3.1)
+        grid(st,3,7,'skin',WHITE,thick=.004,uv=lambda u,v,p:(v*.4,u*.2+v0*3))
+    for i in range(6): a=r9.random()*6.28; p=np.array([np.cos(a)*.3,.72+np.sin(a)*.32,z]); q=[p-np.array([0,0,s*.6])]; [q.append(q[-1]+np.array([r9.normal()*.12,-.05*k-r9.random()*.08,s*r9.uniform(.12,.3)])) for k in range(5)]; tube(curve([p-np.array([0,0,s*.6]),p,*[x+np.array([0,0,s*.6]) for x in q[1:]]],5),r9.choice([.004,.006,.009]),'alu' if i%3 else 'dark',(.45,.45,.43) if i%3 else (.30,.05,.04),n=5)
+props['plane']=cur=keep_; ribs([-1.9,-2.35,-2.8]); rags(-2.3,0,9)
+grid(lambda u,v:(lambda a,r:np.array([np.cos(a)*r*.52,.16+.36*(1-r*r)+.12*nz((np.cos(a)*r,np.sin(a)*r,0),1.6,5),-3.0+np.sin(a)*r*1.05]))(u*6.2832,v),26,9,'dirt',(.55,.45,.33),flip=True,uv=lambda u,v,p:(p[0],p[2])) # soil washed in over the belly skin
+props['tail']=cur=gone; ribs([-2.3,-2.85,-3.45,-4.05]); rags(-2.35,1,16)
+for s in(-1,1): tube([(s*.40,.9,-2.0),(s*.37,.92,-2.9),(s*.2,.98,-4.3)],.0045,'alu',(.4,.4,.38),n=5)
+begin('suitcase')
+def shell(y0,h,c): box(.66,h,.44,'canvas',c,(0,y0+h/2,0),bev=.055,seg=4,dent=.012)
+shell(0,.105,(.22,.115,.065)); shell(.108,.09,(.24,.125,.07)); 
+for x in(-.19,.19): box(.035,.205,.452,'canvas',(.10,.05,.025),(x,.10,0),bev=.012); box(.05,.03,.012,'alu',(.55,.48,.30),(x,.12,-.228),bev=.003)
+for x in(-.31,.31):
+    for z in(-.20,.20): box(.075,.206,.075,'canvas',(.12,.06,.03),(x*.985,.10,z*.985),bev=.028,seg=3)
+tube(curve([(-.09,.11,-.225),(-.08,.115,-.275),(.08,.115,-.275),(.09,.11,-.225)],6),.011,'dark',(.08,.045,.03),n=8)
+begin('caseopen')
+box(.66,.11,.44,'canvas',(.16,.19,.16),(0,.055,0),bev=.05,seg=4,dent=.012); q=rotm(1.95,0,0); box(.66,.09,.44,'canvas',(.17,.20,.17),(0,.30,.36),q,bev=.045,seg=4,dent=.012); box(.60,.012,.38,'canvas',(.55,.42,.30),(0,.285,.32),q)
+def cloth(cx,cz,w,d,h,c,sd):
+    grid(lambda u,v:np.array([cx+(u-.5)*w*(1+.25*nz((u*2,v*2,sd),1.2,1)),.09+h*.75*(1-(2*u-1)**4)*(1-(2*v-1)**4)*(.75+.5*nz((u*2,v*2,sd),1.1,2)+.10*np.sin(u*15+nz((u,v,sd),2.2,4)*9))-.12*max(0,abs(cz+(v-.5)*d)-.2),cz+(v-.5)*d*(1+.2*nz((u*2,v*2,sd+4),1.2,1))]),26,22,'canvas',c,thick=.004,uv=lambda u,v,p:(u*w,v*d),flip=True)
+cloth(-.14,.0,.36,.40,.13,(.40,.37,.31),1); cloth(.17,.02,.32,.38,.11,(.10,.13,.18),2); cloth(.05,-.24,.42,.36,.08,(.26,.08,.06),3)
+begin('seat')
+box(.46,.11,.46,'canvas',(.20,.12,.08),(0,.24,0),bev=.05,seg=5,dent=.02); box(.46,.62,.11,'canvas',(.19,.11,.07),(0,.52,-.24),rotm(-.16),bev=.05,seg=5,dent=.02); box(.30,.16,.09,'canvas',(.19,.11,.07),(0,.90,-.30),rotm(-.16),bev=.04,seg=4)
+for x in(-.2,.2): tube([(x,.20,.18),(x*1.1,.02,.20),(x*1.1,.0,-.22),(x,.20,-.20)],.014,'alu',(.45,.45,.43),n=8)
+tube(curve([(-.2,.30,-.18),(-.05,.33,.02),(.16,.32,.10),(.32,.20,.16),(.36,.02,.30)],6),.015,'dark',(.05,.05,.055),n=6)
+begin('shard')   # a panel ripped off and folded
+grid(lambda u,v:(lambda x,z:np.array([x,.05+.22*np.exp(-((x-.12+z*.2)/.16)**2)+.09*nz((x,0,z),2.0,3)+.03*nz((x,0,z),6,3),z]))((u-.5)*1.25,(v-.5)*.85),40,30,'skin',WHITE,thick=.004,uv=lambda u,v,p:(p[0],p[2]),flip=True,drop=lambda u,v:nz((u*3,v*2.2,0),1.7,5)>.10+.55*min(min(u,1-u),min(v,1-v))*4,tf=lambda u,v,p:RED if .42<v<.6 else WHITE)
 
 # ---------------------------------------------------------------- camp kit
 begin('tarp')   # ridge-rope A-frame fly, 3.2 long (z), 2.9 wide (x)
@@ -259,8 +310,8 @@ D=np.array(dirs); tris=0
 for pn,parts in props.items():
     allv=np.vstack([p['v'] for p in parts]); o=0; af=[]
     for p in parts: af+=[tuple(i+o for i in f) for f in p['f']]; o+=len(p['v'])
-    if pn in('crate','crateopen','tarpdown','firering','plane'): k=len(allv); L=9; gy=.12 if pn=='plane' else 0; allv=np.vstack([allv,[(-L,gy,-L),(L,gy,-L),(L,gy,L),(-L,gy,L)]]); af.append((k,k+1,k+2,k+3))
-    bvh=BVHTree.FromPolygons([Vector(v) for v in allv],af); reach=.9 if pn in('plane','boat','tarp') else .30
+    if pn in('crate','crateopen','tarpdown','firering','plane','suitcase','caseopen'): k=len(allv); L=9; gy=.12 if pn=='plane' else 0; allv=np.vstack([allv,[(-L,gy,-L),(L,gy,-L),(L,gy,L),(-L,gy,L)]]); af.append((k,k+1,k+2,k+3))
+    bvh=BVHTree.FromPolygons([Vector(v) for v in allv],af); reach=.9 if pn in('plane','tail','boat','tarp') else .30
     for mat in sorted({p['mat'] for p in parts}):
         ps=[p for p in parts if p['mat']==mat]; v=[];f=[];t=[];uv=[];o=0
         for p in ps:

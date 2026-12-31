@@ -2,8 +2,9 @@
 // puddles, boulders sunk into it, tracks on the trail, and the river.
 import * as THREE from 'three';
 import { createWater } from './water.js';
+import { HALF } from '../layout.js';
 
-const EXT = 200, CH = 20, NC = EXT * 2 / CH, LODS = [80, 32, 12, 6], SKIRT = .35;
+const EXT = HALF + 30, CH = 20, NC = EXT * 2 / CH, LODS = [80, 32, 12, 6], SKIRT = .35;
 
 // shared by terrain, rocks and props that want to grow moss or get wet
 export const SURF = /* glsl */`
@@ -19,9 +20,12 @@ export async function createGround(ctx) {
   const [lc, ln, mc, mn, dc, dn, rc, rn, tracks, rocksGlb] = await Promise.all([ctx.tex('tex/litter_c.webp', { srgb: true, ...R }), ctx.tex('tex/litter_n.webp', R), ctx.tex('tex/moss_c.webp', { srgb: true, ...R }), ctx.tex('tex/moss_n.webp', R), ctx.tex('tex/dirt_c.webp', { srgb: true, ...R }), ctx.tex('tex/dirt_n.webp', R), ctx.tex('tex/rock_c.webp', { srgb: true, ...R }), ctx.tex('tex/rock_n.webp', R), ctx.tex('tex/tracks.webp'), ctx.glb('props/rocks.glb')]);
 
   // splat: r trail distance/8 m, g moss, b damp hollow, a contact shade from trunks, rocks and thick growth
-  const S = 512, sp = new Uint8Array(S * S * 4), shade = new Float32Array(S * S).fill(1), cs = EXT * 2 / S; const stamp = (x, z, r, reach, k) => { const i0 = Math.floor((x - r - reach + EXT) / cs), i1 = Math.ceil((x + r + reach + EXT) / cs), j0 = Math.floor((z - r - reach + EXT) / cs), j1 = Math.ceil((z + r + reach + EXT) / cs); for (let j = Math.max(0, j0); j <= Math.min(S - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S - 1, i1); i++) { const d = Math.hypot((i + .5) * cs - EXT - x, (j + .5) * cs - EXT - z), t = Math.min(1, Math.max(0, (d - r * .7) / reach)); shade[j * S + i] *= 1 - k * (1 - t) * (1 - t); } };
+  const S = Math.round(EXT * 2 / .78 / 2) * 2, sp = new Uint8Array(S * S * 4), shade = new Float32Array(S * S).fill(1), cs = EXT * 2 / S; const stamp = (x, z, r, reach, k) => { const i0 = Math.floor((x - r - reach + EXT) / cs), i1 = Math.ceil((x + r + reach + EXT) / cs), j0 = Math.floor((z - r - reach + EXT) / cs), j1 = Math.ceil((z + r + reach + EXT) / cs); for (let j = Math.max(0, j0); j <= Math.min(S - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(S - 1, i1); i++) { const d = Math.hypot((i + .5) * cs - EXT - x, (j + .5) * cs - EXT - z), t = Math.min(1, Math.max(0, (d - r * .7) / reach)); shade[j * S + i] *= 1 - k * (1 - t) * (1 - t); } };
   for (const t of layout.trees) stamp(t.x, t.z, t.r, t.r > 1 ? 2.6 : 1.3, t.r > 1 ? .6 : .4); for (const t of layout.rocks) stamp(t.x, t.z, t.r, .9, .45); for (const t of layout.thickets) stamp(t.x, t.z, t.r * .6, t.r * .6, .5);
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i + .5) * cs - EXT, z = (j + .5) * cs - EXT, k = (j * S + i) * 4; sp[k] = Math.min(1, layout.trailDist(x, z) / 8) * 255; sp[k + 1] = Math.min(1, Math.max(0, .5 + (layout.noise(x * .06 + 200, z * .06, 2) - .12) * 1.6)) * 255; sp[k + 2] = Math.min(1, Math.max(0, .5 + layout.noise(x * .21 + 31, z * .21, 2) * .9)) * 255; sp[k + 3] = shade[j * S + i] * 255; }
+  // the two slow noises are read on every third texel and drawn out between: nobody can tell, and the bigger world costs no more to boot
+  const QN = Math.ceil(S / 3) + 2, slow = f => { const a = new Float32Array(QN * QN); for (let j = 0; j < QN; j++) for (let i = 0; i < QN; i++) a[j * QN + i] = f((i * 3 + .5) * cs - EXT, (j * 3 + .5) * cs - EXT); return (i, j) => { const u = i / 3 | 0, v = j / 3 | 0, s = i / 3 - u, t = j / 3 - v, k = v * QN + u; return (a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + QN] * (1 - s) + a[k + QN + 1] * s) * t; }; }, byte = v => v <= 0 ? 0 : v >= 1 ? 255 : v * 255;
+  const mossy = slow((x, z) => layout.noise(x * .06 + 200, z * .06, 2)), damp = slow((x, z) => layout.noise(x * .21 + 31, z * .21, 2));
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = (j * S + i) * 4; sp[k] = byte(layout.trailDist((i + .5) * cs - EXT, (j + .5) * cs - EXT) / 8); sp[k + 1] = byte(.5 + (mossy(i, j) - .12) * 1.6); sp[k + 2] = byte(.5 + damp(i, j) * .9); sp[k + 3] = shade[j * S + i] * 255; }
   const splat = new THREE.DataTexture(sp, S, S); splat.magFilter = splat.minFilter = THREE.LinearFilter; splat.needsUpdate = true;
 
   const uni = { tLc: { value: lc }, tLn: { value: ln }, tMc: { value: mc }, tMn: { value: mn }, tDc: { value: dc }, tDn: { value: dn }, tSp: { value: splat }, uPush: ctx.u.push };

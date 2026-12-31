@@ -12,15 +12,17 @@ export function createHud(root, layout, { onAction = () => {}, settings = {} } =
     <div class="corner"><button type="button" data-do="mute" aria-label="Sound">${icon.sound}${icon.mute}</button><button type="button" data-do="pause" aria-label="Pause">${icon.pause}</button></div>
     <div class="body-kit"><div class="stones" aria-hidden="true">${'<i></i>'.repeat(5)}</div><svg class="breath" viewBox="0 0 120 10" aria-hidden="true"><path class="breath-bed" d="M3 5h114"/><path class="breath-left" d="M3 5h114"/></svg></div>
     <div class="act" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="act-bed" cx="32" cy="32" r="27"/><circle class="act-ring" cx="32" cy="32" r="27" pathLength="100"/></svg><kbd>E</kbd><span></span></div>
+    <div class="find" role="status" aria-live="polite"><b></b><svg viewBox="0 0 300 16" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9C48 4 92 12 141 7S236 5 296 10" pathLength="100"/><path d="M40 13C96 9 170 15 262 12" pathLength="100"/></svg><span></span><i></i></div>
     <p class="caption" aria-live="polite"></p>`;
   const $ = s => root.querySelector(s), mapBtn = $('.map'), mapC = mapBtn.firstElementChild, mg = mapC.getContext('2d'), ears = $('.ears'), eg = ears.getContext('2d'), str = $('.string'), sg = str.getContext('2d'), metres = $('.metres b'), caption = $('.caption'), arc = $('.arc'), act = $('.act'), stones = [...root.querySelectorAll('.stones i')], partEls = [...root.querySelectorAll('.part')], echoes = $('.echoes');
   let seen = false, zoom = 0, last = 0, W = 0, HH = 0, dpr = 1, small = 86, capT = 0, shown = '', prevStones = 3, mapSkip = 0, prevState = {}, hush = {};
   const sp = { r: spring(86, { k: 210, c: 21 }), scale: spring(2.8, { k: 170, c: 22 }), turn: spring(0, { k: 120, c: 20 }), eye: spring(1, { k: 300, c: 17 }), metre: spring(0, { k: 420, c: 30 }), act: spring(0, { k: 420, c: 24 }), needle: spring(0, { k: 90, c: 11 }), breath: spring(0, { k: 200, c: 24 }) };
+  const stampSp = {}, stamp = {}, find = $('.find'); let findT = 0;
   const ear = new Map(), stoneSp = stones.map(() => spring(1, { k: 380, c: 15 })), partSp = partEls.map(() => spring(1, { k: 320, c: 13 }));
 
   function size() { W = root.clientWidth || innerWidth; HH = root.clientHeight || innerHeight; dpr = Math.min(devicePixelRatio || 1, 2.5); small = clamp(Math.min(W, HH) * .165, 58, 88); if (W < 520) small = 66; if (HH < 460) small = 56; root.style.setProperty('--map', small * 2 + 'px'); arc.setAttribute('viewBox', `0 0 ${W} ${HH}`); const e = clamp(Math.min(W, HH) * .92, 260, 500); ears.width = ears.height = e * dpr; ears.style.width = ears.style.height = e + 'px'; const b = str.getBoundingClientRect(); str.width = Math.max(40, b.width) * dpr; str.height = 30 * dpr; aimZoom(true); }
   const big = () => Math.min(W * .5 - 14, HH * .5 - 14, 330);
-  function aimZoom(now) { const r = zoom === 2 ? big() : small; sp.r.to = r; sp.scale.to = zoom === 2 ? r * 2 / (layout.SIZE + 6) : r / (zoom ? 78 : 31); if (now) { sp.r.set(sp.r.to); sp.scale.set(sp.scale.to); } root.classList.toggle('map-open', zoom === 2); mapBtn.setAttribute('aria-label', `Map, ${ZOOMS[zoom]}. Press to zoom`); }
+  function aimZoom(now) { const r = zoom === 2 ? big() : small; sp.r.to = r; sp.scale.to = zoom === 2 ? r * 2 / (layout.SIZE + 36) : r / (zoom ? 78 : 31); if (now) { sp.r.set(sp.r.to); sp.scale.set(sp.scale.to); } root.classList.toggle('map-open', zoom === 2); mapBtn.setAttribute('aria-label', `Map, ${ZOOMS[zoom]}. Press to zoom`); }
   function cycle(z = (zoom + 1) % 3) { zoom = z; aimZoom(); sp.r.kick(zoom === 2 ? 0 : -260); buzz(6); }
   mapBtn.addEventListener('click', () => { cycle(); onAction('ui', 'map'); }); root.querySelectorAll('[data-do]').forEach(b => b.addEventListener('click', () => onAction(b.dataset.do)));
 
@@ -59,9 +61,12 @@ export function createHud(root, layout, { onAction = () => {}, settings = {} } =
       case 'thunder': if ((hush.th = (hush.th || 0) + 1) < 4) say('Thunder. Five free seconds.', 3); root.classList.add('thunder'); setTimeout(() => root.classList.remove('thunder'), e.cover * 1000); break;
       case 'twig': say('Twig.', 1.3); break;
       case 'winded': say('Out of breath.', 1.6); break;
-      case 'hidden': say('You are a thicket.', 1.8, 'hid'); break;
-      case 'pickup': if (e.kind === 'part') { const i = partEls.findIndex(p => p.dataset.id === e.id); partSp[i]?.kick(9); say(`Got the ${parts[e.id]}. It rattles a bit.`, 2.8); buzz(30); } else sayStones(); break;
+      case 'hidden': e.roots ? say('You are a root.', 1.8, 'root') : say('You are a thicket.', 1.8, 'hid'); break;
+      case 'pickup': if (e.kind === 'part') { const i = partEls.findIndex(p => p.dataset.id === e.id); partSp[i]?.kick(9); say(`Got the ${parts[e.id]}. It rattles a bit.`, 2.8); buzz(30); } else say(e.sack ? 'Someone’s pebbles. Yours now.' : 'Pebbles.', e.sack ? 2.4 : 1.2); break;
       case 'partFitted': { const i = partEls.findIndex(p => p.dataset.id === e.id); partSp[i]?.kick(9); say(e.left ? `Fitted. ${e.left} to go.` : 'All in. The engine is not going to be quiet about it.', 3); buzz(30); break; }
+      case 'found': { find.children[0].textContent = e.name; find.children[2].textContent = `${e.n} of ${e.of}`; find.children[3].textContent = e.gift || ''; find.classList.remove('on'); void find.offsetWidth; find.classList.add('on'); findT = 5; if (capT > 0) { capT = 0; caption.classList.remove('on'); } if (!isStill()) { stampSp[e.id] = spring(2.6, { k: 420, c: 19 }); stampSp[e.id].to = 1; } buzz([10, 60, 26]); break; }
+      case 'lookout': if (findT <= 0) say(hush.look ? `All ${e.n} of them.` : 'From up here you can see everyone.', 3); hush.look = 1; break;
+      case 'land': if (e.drop > 1 && !e.wet) say('Thud.', 1.2); if (e.drop > .8) buzz(18); break;
       case 'engine': say('Everyone heard that. Eight seconds.', 4); break;
       case 'heard': if (e.own && !e.said) say({ caiman: 'Something in the water turned.', anaconda: 'Something close felt that.' }[e.species] || `A ${e.species} heard that.`, 2); break;
       case 'lost': say('It lost you. Stay lost.', 2); break;
@@ -69,14 +74,14 @@ export function createHud(root, layout, { onAction = () => {}, settings = {} } =
       case 'resize': size(); break;
     }
   }
-  const sayStones = () => say('Pebbles.', 1.2);
 
   function update(S, cam, dtIn) {
     const now = performance.now() / 1000, dt = clamp(dtIn ?? now - last, .001, .1); last = now; if (!W) size(); const p = S.player; prevState.foot = p.foot;
     root.classList.toggle('off', !seen || S.phase !== 'play');
     // map
     sp.r.step(dt); sp.scale.step(dt); const whole = zoom === 2, r = sp.r.v; sp.turn.to = whole ? 1 : 0; const tk = clamp(sp.turn.step(dt), 0, 1), open = clamp((r - small) / Math.max(1, big() - small), 0, 1.05), size2 = Math.ceil((r + 6) * 2);
-    if (++mapSkip % (open > .02 && open < .98 ? 1 : 2) === 0 || !mapC.width) { const px = Math.round(size2 * dpr); if (mapC.width !== px) { mapC.width = mapC.height = px; mapC.style.width = mapC.style.height = size2 + 'px'; } mg.clearRect(0, 0, px, px); const yaw = p.yaw + wrap(Math.PI - p.yaw) * tk; drawMap(mg, layout, S, { cx: px / 2, cy: px / 2, r: r * dpr, scale: sp.scale.v * dpr, unit: dpr * (W < 520 || HH < 460 ? .86 : 1), yaw, x: p.view.x * (1 - tk), z: p.view.z * (1 - tk), square: open, now, pins: zoom > 0 }); }
+    if (++mapSkip % (open > .02 && open < .98 ? 1 : 2) === 0 || !mapC.width) { const px = Math.round(size2 * dpr); if (mapC.width !== px) { mapC.width = mapC.height = px; mapC.style.width = mapC.style.height = size2 + 'px'; } mg.clearRect(0, 0, px, px); const yaw = p.yaw + wrap(Math.PI - p.yaw) * tk; drawMap(mg, layout, S, { cx: px / 2, cy: px / 2, r: r * dpr, scale: sp.scale.v * dpr, unit: dpr * (W < 520 || HH < 460 ? .86 : 1), yaw, x: p.view.x * (1 - tk), z: p.view.z * (1 - tk), square: open, now, pins: zoom > 0, stamp }); }
+    for (const k in stampSp) { stamp[k] = Math.max(.2, stampSp[k].step(dt)); if (Math.abs(stamp[k] - 1) < .002 && Math.abs(stampSp[k].s) < .01) { delete stampSp[k]; delete stamp[k]; } } if (findT > 0 && (findT -= dt) <= 0) find.classList.remove('on');
     // sound row
     drawString(dt, S.weather.mask || 0); peakT -= dt; sp.metre.to = peakT > 0 ? peak : 0; metres.textContent = Math.max(0, Math.round(sp.metre.step(dt)));
     sp.eye.to = p.hidden ? 0 : .25 + p.exposure * .85; const o = Math.max(0, sp.eye.step(dt)), top = 14 - o * 13, bot = 14 + o * 11, d = `M2 14Q20 ${top} 38 14Q20 ${bot} 2 14Z`; if (d !== prevState.eye) { prevState.eye = d; $('.eye-lid').setAttribute('d', d); $('#eyeclip path').setAttribute('d', d); $('.eye-lash').setAttribute('d', o < .12 ? 'M8 17.500l-2 4M16 19l-.8 4.400M24 19l.8 4.400M32 17.500l2 4' : ''); } if (prevState.hid !== p.hidden) { prevState.hid = p.hidden; root.classList.toggle('hidden-now', p.hidden); }
@@ -94,6 +99,6 @@ export function createHud(root, layout, { onAction = () => {}, settings = {} } =
     if (S.phase === 'play') { if (p.surface === 'litter' && p.gait === 'walk' && S.t > 14) say('Dry leaves. Moss is quieter.', 3, 'litter'); if (S.animals.some(a => a.mode === 'investigate' && Math.hypot(a.x - p.x, a.z - p.z) < 26 && a.dist < 40)) say(touch() ? 'It is coming to look. Crouch in the hatched bushes.' : `It is coming to look. ${key('C')}and into the hatched bushes.`, 4, 'hide'); if (S.t > 6 && p.speed === 0 && S.t < 60) say(touch() ? 'Hold the ear to listen.' : `Hold ${key('Space')}to listen.`, 3.5, 'listen'); }
   }
   addEventListener('resize', size); const ro = new ResizeObserver(size); ro.observe(root); baseMap(layout); size();
-  return { update, event, say, get visible() { return seen; }, set visible(v) { seen = !!v; root.classList.toggle('off', !v); }, cycleMap: cycle, get zoom() { return ZOOMS[zoom]; }, setMuted(b) { root.classList.toggle('muted', b); root.querySelector('[data-do=mute]').setAttribute('aria-pressed', b); }, resize: size, reset() { hush = {}; caption.classList.remove('on'); if (zoom === 2) cycle(0); }, dispose() { ro.disconnect(); removeEventListener('resize', size); root.innerHTML = ''; } };
+  return { update, event, say, get visible() { return seen; }, set visible(v) { seen = !!v; root.classList.toggle('off', !v); }, cycleMap: cycle, get zoom() { return ZOOMS[zoom]; }, setMuted(b) { root.classList.toggle('muted', b); root.querySelector('[data-do=mute]').setAttribute('aria-pressed', b); }, resize: size, reset() { hush = {}; findT = 0; find.classList.remove('on'); for (const k in stamp) { delete stamp[k]; delete stampSp[k]; } caption.classList.remove('on'); if (zoom === 2) cycle(0); }, dispose() { ro.disconnect(); removeEventListener('resize', size); root.innerHTML = ''; } };
 }
 export { INK, PAPER, SIGNAL };

@@ -9,7 +9,7 @@ A 3D stealth game in a rainforest. Your plane went down; the boat on the river i
 
 ## Files
 - `ARCHITECTURE.md` how the parts meet. `js/main.js` boots and wires. `js/layout.js` the jungle as data.
-- `js/sim/` the game with the picture off: `game.js` (rules), `animals.js` (minds), `nav.js` (paths), `tuning.js` (every number), `story.js` (what to say at the end).
+- `js/sim/` the game with the picture off: `game.js` (rules), `places.js` (what the six finds do), `animals.js` (minds), `nav.js` (paths), `tuning.js` (every number), `story.js` (what to say at the end).
 - `js/ui/` `input.js` (keys, mouse, pad, thumbs), `hud.js`, `map.js` (the inked map), `screens.js`, `settings.js`, `spring.js`, `icons.js`. `css/game.css`.
 - `js/world/`, `js/actors/`, `js/audio/` the picture, the animals and the sound.
 - `test/` run `node --test test/*.test.mjs`. `bot.mjs` sneaks the whole route and wins.

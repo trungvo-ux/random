@@ -2,6 +2,9 @@
 // game (standard, patched, instanced, anyone's) gets the same mist with sun in-scatter, the same moving dapple of canopy light and the
 // same wetness. createAtmosphere() owns the sun, shadow map, sky, image-based light, light shafts, motes, river mist and rain.
 import * as THREE from 'three';
+import { HALF } from '../layout.js';
+
+const EXT = HALF + 30, GL = `(w.xz+${EXT.toFixed(1)})/${(EXT * 2).toFixed(1)}`; // the open-sky map covers the scenery
 
 // One block of numbers shared by reference with every material: UniformsUtils.clone copies plain references for typed arrays.
 export const P = new Float32Array(32);
@@ -22,10 +25,10 @@ export const JG_PARS = /* glsl */`
 #define JG_PARS
 uniform vec4 jgP[8]; uniform sampler2D jgGobo; uniform sampler2D jgOpen; uniform sampler2D jgBack;
 // how open the canopy is above a world point, 0 closed .. 1 sky. r: canopy gap field
-float jgOpenAt(vec3 w){ return texture2D(jgOpen,(w.xz+200.)/400.).r; }
+float jgOpenAt(vec3 w){ return texture2D(jgOpen,${GL}).r; }
 // sunlight that makes it through the leaves: two swaying copies of a baked canopy mask, projected along the sun
 float jgDapple(vec3 w){
-  vec2 q=w.xz+jgP[0].xz/max(jgP[0].y,.2)*max(jgP[6].x-w.y,0.); float o=texture2D(jgOpen,(q+200.)/400.).r+jgP[6].w;
+  vec2 q=w.xz+jgP[0].xz/max(jgP[0].y,.2)*max(jgP[6].x-w.y,0.); float o=texture2D(jgOpen,${GL.replace('w.xz', 'q')}).r+jgP[6].w;
   float a=texture2D(jgGobo,q*jgP[6].y+jgP[4].xy).r, b=texture2D(jgGobo,vec2(q.y,-q.x)*jgP[6].z+jgP[4].zw).r;
   float l=smoothstep(.12,.72,a*(.42+b*.75)+(o-.32)*1.15+(b-.5)*.25);
   return mix(1.,l,jgP[0].w); }
@@ -45,7 +48,7 @@ vec3 jgSky(vec3 d){ vec3 mist=jgMistColor(d,jgP[7].w); float c=max(dot(d,jgP[0].
         col=mix(glow,col,smoothstep(-.03,.10,d.y)*.92); return col; }
 float jgFogAmount(vec3 ro,vec3 rd,float d){ float near=d*d/(d+9.); float f=1.-exp(-jgOptical(ro,rd,near)); return f; }
 // what a still puddle or a wet pane sees looking up: bright haze broken by dark crowns
-vec3 jgSkyRefl(vec3 w,vec3 r){ vec3 mist=jgMistColor(r,jgP[7].w); float y=max(r.y,.05); vec2 q=(w.xz+r.xz/y*15.); float o=texture2D(jgOpen,(w.xz+200.)/400.).r; float g=texture2D(jgGobo,q*.031).r*.7+texture2D(jgGobo,q*.0123+.3).r*.5; float a=1.-smoothstep(.34,.95,g+(o-.4)*.6); vec3 sky=mist*1.15; return mix(sky,mix(vec3(.010,.016,.007),mist,.10+.22*(1.-smoothstep(.05,.45,r.y))),a); }
+vec3 jgSkyRefl(vec3 w,vec3 r){ vec3 mist=jgMistColor(r,jgP[7].w); float y=max(r.y,.05); vec2 q=(w.xz+r.xz/y*15.); float o=texture2D(jgOpen,${GL}).r; float g=texture2D(jgGobo,q*.031).r*.7+texture2D(jgGobo,q*.0123+.3).r*.5; float a=1.-smoothstep(.34,.95,g+(o-.4)*.6); vec3 sky=mist*1.15; return mix(sky,mix(vec3(.010,.016,.007),mist,.10+.22*(1.-smoothstep(.05,.45,r.y))),a); }
 vec3 jgWorld(vec3 v){ return cameraPosition+v*mat3(viewMatrix); }
 vec3 jgFog(vec3 col,vec3 v){ vec3 r=v*mat3(viewMatrix); float d=length(r); r/=max(d,1e-4); col=mix(col,jgMistColor(r,jgP[7].w),jgFogAmount(cameraPosition,r,d)); float e=jgP[2].w, k=smoothstep(e*.42,e*.92,d); if(k>0.) col=mix(col,jgSky(r),k); return col; }
 #endif
@@ -72,11 +75,12 @@ export async function createAtmosphere(ctx) {
   patchChunks(); const { layout, quality, scene, renderer, u } = ctx, group = new THREE.Group(); group.name = 'atmosphere'; const q = quality, big = q.post === 'full';
   scene.fog = new THREE.FogExp2(0x6b8078, .02); P[2 * 4 + 3] = q.view * 1.18;
 
+  const N = Math.round(EXT * 2 / 3.1);
   // --- canopy gap field: rivers, camps and the crash scar let the sky in, plus slow natural variation
-  { const n = 128, a = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) / n * 400 - 200, z = (j + .5) / n * 400 - 200, rw = layout.riverWidth(x, z), rd = layout.riverDist(x, z);
-      let o = .24 + layout.noise(x * .03 + 60, z * .03, 2) * .3; o = Math.max(o, (1 - Math.min(1, Math.max(0, (rd - rw * .3) / (rw * 1.15)))) * .72); o = Math.max(o, layout.flatAt(x, z) * .55); const t = Math.max(0, 1 - layout.trailDist(x, z) / 5); o += t * .10; a.fill(Math.max(0, Math.min(1, o)) * 255, (j * n + i) * 4, (j * n + i) * 4 + 4); }
+  { const n = N, a = new Uint8Array(n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) / n * EXT * 2 - EXT, z = (j + .5) / n * EXT * 2 - EXT, rw = layout.riverWidth(x, z), rd = layout.riverDist(x, z);
+      let o = .24 + layout.noise(x * .03 + 60, z * .03, 2) * .3; o = Math.max(o, (1 - Math.min(1, Math.max(0, (rd - rw * .3) / (rw * 1.15)))) * .72); o = Math.max(o, layout.flatAt(x, z) * .55); if (layout.fall) o = Math.max(o, .95 - Math.max(0, Math.hypot(x - layout.fall.x, z - layout.fall.z) - 15) * .05); const t = Math.max(0, 1 - layout.trailDist(x, z) / 5); o += t * .10; a.fill(Math.max(0, Math.min(1, o)) * 255, (j * n + i) * 4, (j * n + i) * 4 + 4); }
     openMap.image = { data: a, width: n, height: n }; openMap.dispose(); openMap.needsUpdate = true; group.userData.open = a; }
-  const openAt = (x, z) => { const i = Math.min(127, Math.max(0, ((x + 200) / 400 * 128) | 0)), j = Math.min(127, Math.max(0, ((z + 200) / 400 * 128) | 0)); return group.userData.open[(j * 128 + i) * 4] / 255; };
+  const cellOf = v => Math.min(N - 1, Math.max(0, (v + EXT) / (EXT * 2) * N | 0)), openAt = (x, z) => group.userData.open[(cellOf(z) * N + cellOf(x)) * 4] / 255;
   const [gt, bt, envBuf] = await Promise.all([ctx.tex('tex/gobo.webp'), ctx.tex('tex/backdrop.webp', { repeat: true }), ctx.buffer('tex/env.bin')]); gobo.image = gt.image; gobo.generateMipmaps = true; gobo.minFilter = THREE.LinearMipmapLinearFilter; gobo.needsUpdate = true; back.image = bt.image; back.generateMipmaps = true; back.minFilter = THREE.LinearMipmapLinearFilter; back.needsUpdate = true;
 
   // --- image-based light from a real forest panorama, tinted and with its sun removed

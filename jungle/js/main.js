@@ -17,7 +17,7 @@ const hud = createHud($('hud'), layout, { onAction: act, settings });
 const input = createInput(stage, { layer: $('hud').parentNode.insertBefore(document.createElement('div'), $('screens')), settings, onAction: act });
 const begin = () => { playing = true; outro = null; screens.show(null); input.enabled = true; input.lock(); audio.setScene('play'); };
 const halt = scene => { playing = false; input.enabled = false; audio.setScene(scene); };
-const pause = () => { halt('pause'); screens.show('pause'); keep(); };
+const pause = () => { halt('pause'); screens.show('pause', { state: game.state }); keep(); };
 const keep = () => alive && game.state.phase === 'play' && store.set(SAVE, { at: Date.now(), s: game.snapshot() });
 const fresh = resume => { game = createGame(layout, { seed: resume?.seed ?? Date.now() % 100000, difficulty: resume?.difficulty ?? settings.difficulty, resume }); hud.reset(); dress(); };
 const dress = () => { input.setLook(game.state.player.yaw); W?.dress(); };
@@ -55,11 +55,13 @@ function tell(e) {
     case 'step': audio.step({ surface: e.surface, gait: e.gait, pos: at(e), own: true }); break;
     case 'rustle': audio.rustle(at(e), e.amount); break; case 'twig': audio.twig(at(e)); break; case 'splash': audio.splash(at(e), e.amount); break;
     case 'throw': audio.throwWhoosh(); human.throw(); break; case 'knock': audio.impact(at(e), 'wood'); break; case 'stoneLand': audio.impact(at(e), e.wet ? 'water' : e.surface); break;
+    case 'land': W.rig.shake(Math.min(.8, .2 + e.drop * .16)); if (!e.wet) { audio.step({ surface: e.surface, gait: 'run', pos: at(e), own: true }); audio.impact(at(e), 'mud'); } break;
+    case 'found': audio.ui('objective'); keep(); break; case 'lookout': audio.ui('view'); break;
     case 'call': audio.animal(e.species, e.call, at(e)); break; case 'roar': audio.animal(e.species || 'jaguar', 'roar', at(e)); break; case 'thunder': audio.thunder(); break;
     case 'pickup': audio.ui('pickup'); human.pickup(); if (e.kind === 'part') props.setItemTaken(e.id); break;
     case 'partFitted': audio.ui('install'); human.pickup(); props.setBoatPart(e.id); break; case 'checkpoint': keep(); break;
     case 'engine': audio.engine('start', at(layout.exit)); break;
-    case 'caught': { const a = actors[e.id], t = a.strike(V.set(e.x, layout.heightAt(e.x, e.z) + 1.1, e.z)); W.strikes.set(e.id, S.t + t); human.die(e.species); W.rig.shake(1); break; }
+    case 'caught': { const a = actors[e.id], t = a.strike(V.set(e.x, S.player.y + 1.1, e.z)); W.strikes.set(e.id, S.t + t); human.die(e.species); W.rig.shake(1); break; }
     case 'dead': halt('dead'); screens.show('dead', { state: S, layout }); break;
     case 'won': store.set(SAVE, null); halt('won'); audio.engine('away', at(layout.exit)); outro = { t: 0 }; props.boat.userData.rope.visible = false; break;
   }
@@ -67,7 +69,7 @@ function tell(e) {
 const own = new Map(); // animal footfalls come from distance travelled
 function animate(dt) {
   const S = game.state, p = S.player, { ctx, human, actors, camera, strikes } = W, push = ctx.u.push.value, far = W.ctx.quality.view * 1.15;
-  const still = S.phase !== 'play'; human.object.position.set(p.view.x, layout.heightAt(p.view.x, p.view.z), p.view.z); if (p.depth < .3 && p.view.y > human.object.position.y) human.object.position.y = p.view.y;
+  const still = S.phase !== 'play'; human.object.position.set(p.view.x, layout.heightAt(p.view.x, p.view.z), p.view.z); if (p.deck || !p.grounded || p.depth < .3 && p.view.y > human.object.position.y) human.object.position.y = p.view.y;
   if (!still) human.object.rotation.y = p.view.body; human.set({ speed: p.speed, turn: p.turn, stance: p.stance, moveX: p.moveX, moveZ: p.moveZ, aim: p.aim, pitch: input.look.pitch, grounded: p.grounded, stone: p.stones > 0 && p.aim > .1, wet: S.weather.rain });
   if (!outro) human.update(dt, camera); push[0].set(p.view.x, human.object.position.y + .7, p.view.z, push[0].w + ((p.speed > .2 ? .75 : .6) - push[0].w) * Math.min(1, dt * 5)); let k = 1;
   S.animals.forEach((a, i) => {
@@ -106,7 +108,7 @@ function sail(o, dt) { const b = W.props.boat, v = smooth(.5, 5, o.t) * 4.2; let
 async function start(hot) {
   try { W = await grow(); } catch (e) { console.error(e); const s = document.querySelector('.title .sub'); if (s) s.textContent = 'This browser could not grow the jungle. It needs WebGL 2; try a recent Chrome, Safari or Firefox.'; return; }
   const kept = store.get(SAVE), s = hot?.save || (kept && Date.now() - kept.at < 20000 ? kept.s : null); alive = true; fresh(s || undefined);
-  step(.016); try { await W.renderer.compileAsync(W.scene, W.camera); } catch {} step(.016); screens.ready(); if (s) { input.setLook(s.yaw); screens.show('pause'); }
+  step(.016); try { await W.renderer.compileAsync(W.scene, W.camera); } catch {} step(.016); screens.ready(); if (s) { input.setLook(s.yaw); screens.show('pause', { state: game.state }); }
   last = performance.now(); requestAnimationFrame(frame); window.ready = true;
 }
 window.T = { get game() { return game; }, get W() { return W; }, get outro() { return outro; }, layout, input, settings, screens, hud, audio, step, begin, pause };

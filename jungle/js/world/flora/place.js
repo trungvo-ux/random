@@ -22,9 +22,14 @@ export function createPlanter(ctx, types, meta, alias = {}) {
     for (const c of [{ ...st, r: 11, n: 120, first: 1 }, ...layout.camps.map(c => ({ ...c, n: 56 }))]) for (let k = 0; k < c.n * Math.min(1.1, .45 + dens * .6); k++) { const a = R() * TAU, u = Math.sqrt(R()), d = c.r * (c.first ? .62 : .66) + u * c.r * .95, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d, e = d / c.r; if (trailDist(x, z) < 1.5 || heightAt(x, z) < .15 || layout.near(x, z, .4).length) continue; const lp = Math.hypot(x - p.x, z - p.z); if (c.first && lp < 3) continue;
       sites.push({ name: e < 1 ? pick(R, ['fern0', 3, 'fern2', 3, 'seedling0', 2, 'grass0', 3, 'creeper0', 3, 'alocasia1', 1, 'snag0', c.first ? .25 : 0]) : pick(R, ['fern1', 3, 'heliconia0', 2, 'shrub0', 2.5, 'shrub1', 2, 'palmlet0', 2, 'alocasia0', 1.5, 'treefern1', 1, 'thick0', 1.5]), x, z, s: .8 + R() * .45, lit: .5 }); } }
 
+  // Nothing grows through a built floor, and the first look at the falls stays open.
+  const fp = layout.places.find(p => p.id === 'falls'), fw = layout.fall, fx = fw.x - fp.x, fz = fw.z - fp.z, fl = fx * fx + fz * fz;
+  const kept = (x, z, p = .95) => { if (layout.decks.some(d => Math.hypot(d.x - x, d.z - z) < Math.hypot(d.hx, d.hz) + p) && [[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].some(([a, b]) => layout.deckAt(x + a, z + b))) return true;
+    const t = ((x - fp.x) * fx + (z - fp.z) * fz) / fl; return t > -.25 && t < 1.2 && Math.abs((x - fp.x) * fz - (z - fp.z) * fx) / Math.sqrt(fl) < 2.4 + 2.6 * t; };
+
   function cell(i, j) {
     const R = rng((i * 73856093 ^ j * 19349663 ^ layout.seed * 83492791) >>> 0), x0 = i * CELL, z0 = j * CELL, cx = x0 + CELL / 2, cz = z0 + CELL / 2, low = [], high = [], lianas = [], here = byCell.get(k(i, j)) || { trees: [], logs: [], thickets: [] };
-    const add = (name, x, y, z, s, { yaw = R() * TAU, sx = 0, sz = 0, sy = 1, reach = 1, up = false, hue = .5, lit = .5 } = {}) => { const al = alias[name]; if (al) { name = al[0]; s *= al[1]; } const o = { t: types[name], x, y, z, s, yaw, sx, sz, sy, hue: Math.min(1, Math.max(0, hue + (R() - .5) * .5)), seed: R(), lit: Math.min(1, Math.max(0, lit + (R() - .5) * .5)), reach }; (up ? high : low).push(o); return o; };
+    const add = (name, x, y, z, s, { yaw = R() * TAU, sx = 0, sz = 0, sy = 1, reach = 1, up = false, hue = .5, lit = .5 } = {}) => { const al = alias[name]; if (al) { name = al[0]; s *= al[1]; } const o = { t: types[name], x, y, z, s, yaw, sx, sz, sy, hue: Math.min(1, Math.max(0, hue + (R() - .5) * .5)), seed: R(), lit: Math.min(1, Math.max(0, lit + (R() - .5) * .5)), reach }; if (up && !/curtain|sap/.test(name) || !kept(x, z)) (up ? high : low).push(o); return o; };
     const ground = (name, x, z, s, o = {}) => { const [h, a, b] = slope(x, z), c = v => Math.max(-.7, Math.min(.7, v)); return add(name, x, h - (o.sink || 0), z, s, { ...o, sx: c(a), sz: c(b) }); };
     // ---- trees
     for (const t of here.trees) {
