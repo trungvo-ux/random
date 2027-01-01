@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eastbound</title>
+<meta name="claude:search" content="Eastbound is a 3D racing game in the spirit of open-road sim racers. You race seven rivals through traffic from downtown San Francisco across the Bay Bridge to Oakland, on the real road layout with real buildings and terrain. Switch between chase, bonnet and driver's seat views, drift, slipstream and rewind. Golden hour, blue hour or a wet night. Keyboard, gamepad or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:ital,wght@0,600;0,800;0,900;1,800&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="load">
+<canvas id="c" aria-label="Race view"></canvas>
+<div id="wash"></div>
+<section id="title">
+  <div class="sign" id="plate">
+    <div class="head"><svg viewBox="-80 -80 160 176" width="76" height="84" aria-hidden="true"><path d="M-64-58Q-32-46 0-70 32-46 64-58 94 10 0 84-94 10-64-58Z" fill="#1f3f8f" stroke="#fff" stroke-width="7"/><path d="M-62-56Q-32-44 0-67 32-44 62-56L68-31H-68Z" fill="#b3232c"/><text x="0" y="36" text-anchor="middle" font-family="Overpass,Arial,sans-serif" font-weight="800" font-size="72" fill="#fff">80</text></svg><h1>Eastbound</h1></div>
+    <p>San Francisco to Oakland over the Bay Bridge. Seven rivals, 7.1 miles, everyone else just trying to get home.</p>
+  </div>
+  <div class="picks">
+    <div role="radiogroup" aria-label="Time of day" id="times"></div>
+    <div role="radiogroup" aria-label="Traffic" id="levels"></div>
+    <div role="radiogroup" aria-label="Paint" id="paints"></div>
+  </div>
+  <button class="go" id="go" disabled><span id="golab">Loading the Bay</span><i id="goload"></i></button>
+  <p class="keys" id="keys"><b>W A S D</b> or arrows drive <b>Space</b> drift <b>C</b> view <b>R</b> rewind <b>V</b> look back. Gamepads work too.</p>
+</section>
+<p id="cred">Map data © OpenStreetMap contributors, Overture Maps. Contains modified Copernicus Sentinel data 2026.</p>
+<div id="hud" aria-hidden="true">
+  <div class="tl"><div class="posn"><span id="pos">8</span><small>/8</small></div><div id="clock">0:00.00</div></div>
+  <div class="tc"><canvas id="strip"></canvas><div class="oak">Oakland <b id="left">7.1</b> mi</div></div>
+  <div class="bl"><canvas id="mini"></canvas></div>
+  <div class="br"><canvas id="tach"></canvas><div class="num"><span id="mph">0</span><small>mph</small></div><div id="gear">1</div></div>
+  <div id="skill"><div class="row"><span id="skind">Drift</span><span id="smul">x1</span></div><div id="spts">0</div><div class="bar"><i id="sbar"></i></div></div>
+  <div id="draft">Slipstream</div>
+  <div id="toasts"></div><div id="count"></div><div id="rew"><b>Rewind</b><canvas id="tape"></canvas></div>
+</div>
+<div id="touch"><div id="pad"><div class="rail"><i id="knob"></i></div></div><button id="tdrift" aria-label="Drift">Drift</button><button id="tbrk" aria-label="Brake">Brake</button><button id="trew" aria-label="Rewind, hold">Rewind</button></div>
+<div id="tools"><button id="bcam" aria-label="Change view">View</button><button id="bmute" aria-label="Sound" aria-pressed="false">Sound on</button><button id="bpause" aria-label="Pause">Pause</button></div>
+<section id="panel" hidden><div class="sign"><h2 id="ph"></h2><div id="pb"></div><div class="btns"><button id="p1"></button><button id="p2"></button></div></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

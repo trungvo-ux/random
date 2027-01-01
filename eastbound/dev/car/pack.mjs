@@ -1,0 +1,16 @@
+// node pack.mjs <raw folder> <out.json> <meshoptimizer package dir>  Builds levels of detail, quantises, writes base64 JSON.
+import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const [raw,out,mo]=process.argv.slice(2); const { MeshoptSimplifier:S }=await import(pathToFileURL(path.resolve(mo,'meshopt_simplifier.js')).href); await S.ready;
+// target share of triangles and largest error (share of size) for each level
+const LOD={gt:[[.5,.0006],[.10,.006],[.02,.03]],wedge:[[.8,.0012],[.15,.008],[.03,.04]],sedan:[[.45,.0015],[.06,.02]],suv:[[.45,.0015],[.06,.02]],box:[[.5,.001],[.08,.01]],semi:[[.5,.0008],[.08,.01]],steer:[[.8,.002]],wing:[[.9,.001],[.2,.02]],wy:[[.7,.0015],[.12,.03]],wfive:[[.7,.0015],[.10,.03]],wmulti:[[.6,.002],[.07,.03]],wsteel:[[.6,.002],[.07,.03]],cal:[[1,.002]]};
+const SKIP1=new Set(['leather','tan','cluster','nav','chrome','gap','mirror','lamp','disc','reverse']), blobs=[]; let off=0; const man={};
+const put=a=>{ const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength), pad=(4-b.length%4)%4; blobs.push(b,Buffer.alloc(pad)); const o=off; off+=b.length+pad; return o; };
+for(const n of Object.keys(LOD)){ const M=JSON.parse(fs.readFileSync(`${raw}/${n}.json`)), B=fs.readFileSync(`${raw}/${n}.bin`), ab=B.buffer.slice(B.byteOffset,B.byteOffset+B.length); let p=0; const L=M.map(m=>{ const X=new Float32Array(ab,p,m.nv*3); p+=m.nv*12; const N=new Float32Array(ab,p,m.nv*3); p+=m.nv*12; const U=new Float32Array(ab,p,m.nv*2); p+=m.nv*8; const F=new Uint32Array(ab,p,m.nt*3); p+=m.nt*12; return {...m,X,N,U,F}; });
+  const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9]; for(const m of L) for(let i=0;i<m.X.length;i++){ mn[i%3]=Math.min(mn[i%3],m.X[i]); mx[i%3]=Math.max(mx[i%3],m.X[i]); } const ext=Math.max(...mx.map((v,i)=>v-mn[i])); man[n]={min:mn,size:mx.map((v,i)=>v-mn[i]||1e-6),lods:[]}; let rep=[];
+  LOD[n].forEach(([share,err],li)=>{ const parts=[]; let tot=0; for(const m of L){ if(li>0&&SKIP1.has(m.mat)&&!(n[0]=='w'&&m.mat=='disc')&&!['box','semi'].includes(n)) continue; if(li>1&&['clear','black','grille','carbon'].includes(m.mat)&&m.mat!='black') continue;
+      let F=m.F; if(m.nt>40){ const r=Math.sqrt(m.X.length); const [I]=S.simplifyWithAttributes(m.F,m.X,3,m.N,3,[.35,.35,.35],null,Math.max(12,Math.floor(m.nt*share)*3),err*(li?1:1),li?[]:['LockBorder']); F=I; }
+      if(!F.length) continue; const map=new Map(), idx=F.length/3*3; const ix=[]; for(const i of F){ let j=map.get(i); if(j===undefined) map.set(i,j=map.size); ix.push(j); }
+      const nv=map.size, P=new Uint16Array(nv*4), Q=new Int8Array(nv*4), U=m.uv?new Uint16Array(nv*2):null; for(const [i,j] of map){ for(let k=0;k<3;k++){ P[j*4+k]=Math.round((m.X[i*3+k]-mn[k])/man[n].size[k]*65535); Q[j*4+k]=Math.round(m.N[i*3+k]*127); } if(U){ U[j*2]=m.U[i*2]*65535; U[j*2+1]=m.U[i*2+1]*65535; } }
+      const I=nv<65536?new Uint16Array(ix):new Uint32Array(ix); parts.push({mat:m.mat,nv,ni:ix.length,p:put(P),n:put(Q),...(U?{u:put(U)}:{}),i:put(I),w:I.BYTES_PER_ELEMENT}); tot+=ix.length/3; }
+    man[n].lods.push(parts); rep.push(tot|0); }); console.log(n,rep.join(' / ')); }
+fs.writeFileSync(out,JSON.stringify({man,bin:Buffer.concat(blobs).toString('base64')})); console.log((fs.statSync(out).size/1e6).toFixed(2)+' MB');
